@@ -158,6 +158,9 @@ and [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   or rewriting of historical release notes.
 - Write clear, user-facing descriptions of notable changes. Curate the notes;
   do not generate a changelog by dumping Git commit logs.
+- End each entry with its issue reference in parentheses, such as `(#17)`.
+  Do not wrap the reference in backticks or a Markdown link. For an issue in
+  another repository, use `(owner/repo#17)`.
 - At release time, move the relevant Unreleased entries into a section named
   `## [<version>] - YYYY-MM-DD`, using the actual version and ISO 8601 release
   date. If all entries have moved, the empty Unreleased section and its link
@@ -170,8 +173,8 @@ and [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   tag, if one exists.
 
 Every OpenTLV `CHANGELOG.md` must start with the introduction shown below,
-including both links. In `OpenTLV/.github`, keep references in release sections
-as plain text. The versions, dates, and changes below are examples.
+including both links. In `OpenTLV/.github`, do not add Markdown links to release
+sections. The versions, dates, and changes below are examples.
 
 ```markdown
 # Changelog
