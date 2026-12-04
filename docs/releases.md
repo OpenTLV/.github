@@ -16,25 +16,37 @@ in this repository.
 | --- | --- |
 | Display name | The project name used in release titles, including its capitalization. |
 | Full CI | The repository's trusted workflow and the jobs that must succeed for a release. In OpenTLV/.github these are the `quality` and `workflow-analyzers` jobs of `Community quality`. |
-| Publication identity | A dedicated actor, such as a GitHub App installed on the repository. Limit access to its write credential and the signing key to the release workflow's publication job on protected `main`. Validation and Full CI run with read-only access. |
+| Publication identity | The organization release App, installed only on repositories that publish releases. Each repository stores its own App private key. Limit access to that key and the signing key to the release workflow's publication job on protected `main`. Validation and Full CI run with read-only access. |
 | Signing identity | The approved public key fingerprint, its maintainer or team owner, and the verification material used to check signatures. The owner controls key access, rotation, and revocation. |
 | Changelog tool | One parameterized Python CLI maintained in OpenTLV/.github. In each consuming workflow, check out OpenTLV/.github at a reviewed full commit SHA in a separate directory. OpenTLV/.github uses the script in its own pinned candidate checkout. |
 
 ## Set up the OpenTLV/.github publisher
 
 1. Protect `main` and review changes to workflows and release scripts as
-   privileged code. In the owning account's **Settings → Developer settings →
-   GitHub Apps**, choose **New GitHub App**. Give it a unique name and a
-   homepage URL. Disable the webhook, grant the **Contents** and **Workflows**
-   repository permissions **Read and write**, and limit installation to this
-   account. GitHub can require Workflows permission to tag the original
-   candidate if workflow files on `main` change after dispatch. Keep the App
-   off every branch bypass list. [GitHub Release permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
+   privileged code. All OpenTLV repositories publish with one organization
+   release App. Register it once in the owning account's **Settings →
+   Developer settings → GitHub Apps** with **New GitHub App**. Give it a
+   unique name and a homepage URL. Disable the webhook, grant the
+   **Contents** and **Workflows** repository permissions **Read and write**,
+   and limit installation to this account. GitHub can require Workflows
+   permission to tag the original candidate if workflow files on `main`
+   change after dispatch. Keep the App off every branch bypass list.
+   [GitHub Release permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
    and [GitHub workflow-file tagging behavior](https://github.com/orgs/community/discussions/109715).
-   Register the App, open **Install App**, and select only this repository. Record the App's
-   owner, slug, numeric App ID and client ID. In its settings, use **Generate
-   a private key** to download the PEM.
+   Record the App's owner, slug, numeric App ID and client ID.
    [Registering a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app).
+
+   For each repository that publishes releases, open **Install App**, keep
+   **Only select repositories**, and add that repository. Do not install the
+   App on other repositories. In the App settings, use **Generate a private
+   key** to download a new PEM for that repository. Deleting a private key
+   invalidates every copy of it, so do not reuse a PEM across repositories.
+   Record which key belongs to which repository so you can rotate one
+   repository's key without affecting the others. Any App private key can
+   request tokens for every repository in the installation. The publication
+   job therefore sets the token action's `owner` to the repository owner and
+   `repositories` to the current repository name, and requests only
+   **Contents** and **Workflows** write access.
 2. Create the `release` environment under **Settings → Environments**. Under
    **Deployment branches and tags**, choose **Selected branches and tags**
    and add a single **Branch** rule for the literal name `main`. Keep the tag
@@ -79,7 +91,7 @@ in this repository.
    | --- | --- | --- |
    | Variable | `RELEASE_APP_CLIENT_ID` | Client ID from the App settings. |
    | Variable | `RELEASE_SIGNING_FINGERPRINT` | Independently approved full uppercase signing-key fingerprint. |
-   | Secret | `RELEASE_APP_PRIVATE_KEY` | Contents of the App's PEM private key, including its header and footer. |
+   | Secret | `RELEASE_APP_PRIVATE_KEY` | Contents of the App PEM private key generated for this repository, including its header and footer. |
    | Secret | `RELEASE_SIGNING_KEY` | ASCII-armored, unencrypted OpenPGP secret signing key, including its header and footer. |
 
    For example, from a trusted shell set `REPO` to the destination
@@ -340,7 +352,7 @@ stable release includes a fix for delayed release listings. Replace
 
 ### Fixed
 
-- Retry release verification when GitHub takes time to list a newly published release. (`#69`)
+- Retry release verification when GitHub takes time to list a newly published release. (#69)
 
 ### Changed
 
