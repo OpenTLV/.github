@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Check Markdown links whose label wraps onto the next line of the same paragraph. (#82)
+
 ### Added
 
+- Document the link-checking helpers that other OpenTLV repositories may import from the community checker. (#82)
 - Document how OpenTLV repositories name, scope, and close release milestones, and when an issue counts as completed for a release. (#79)
 
 ### Changed

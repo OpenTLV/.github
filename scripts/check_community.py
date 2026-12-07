@@ -137,7 +137,8 @@ def markdown_links(text: str) -> list[str]:
     )
     targets = [angle or plain for angle, plain in re.findall(reference, text, re.MULTILINE)]
     text = re.sub(reference, "", text, flags=re.MULTILINE)
-    inline = r"\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:[^\n)]*)\)"
+    # A link label may wrap onto following lines of the same paragraph.
+    inline = r"\[(?:[^\]\n]|\n(?![ \t]*\n))*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:[^\n)]*)\)"
     links = re.findall(inline, text)
     targets.extend(angle or plain for angle, plain in links)
     text = re.sub(inline, "", text)

@@ -139,14 +139,20 @@ and adds numeric suffixes for duplicate headings, including suffix collisions.
 Inline code text, simple link labels, and HTML entities in headings are supported.
 See GitHub's [section-link rules](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links).
 
-The checker covers the syntax above. Multiline or complex nested headings,
-line-range fragments, and fragments on non-Markdown targets are outside that
-scope. Use percent encoding or angle-wrapped Markdown destinations for paths
-containing spaces or parentheses.
+The checker covers the syntax above. Link labels may wrap within a paragraph.
+Multiline or complex nested headings, line-range fragments, and fragments on
+non-Markdown targets are outside that scope. Use percent encoding or
+angle-wrapped Markdown destinations for paths containing spaces or parentheses.
 Links and headings inside backtick or tilde fences (up to three leading spaces)
 are ignored. Matching inline code spans are excluded from link and HTML ID
 extraction. Unmatched backticks leave subsequent links visible.
 Nested list/blockquote fences and indented code blocks are outside this subset.
+
+Other OpenTLV repositories import `without_fences`, `without_code_spans`,
+`markdown_links`, `check_link_targets`, and `REPOSITORY_FILES` from a pinned
+checkout of this repository to check their own documentation.
+`SupportedHelperTests` in `tests/test_check_community.py` covers these helpers.
+Keep them compatible, or migrate the consumers before they move their pins.
 
 Markdown and YAML suffixes are matched case-insensitively. Git paths with invalid
 UTF-8 bytes are reported using byte escapes, and validation continues.

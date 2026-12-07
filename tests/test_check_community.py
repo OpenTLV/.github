@@ -1,13 +1,17 @@
 """Exercise validation against temporary repositories without staging files."""
 
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
 
 import yaml
 
-from scripts.check_community import MAX_FILE_BYTES, check
+from scripts.check_community import (
+    MAX_FILE_BYTES, REPOSITORY_FILES, check, check_link_targets, markdown_links,
+    without_code_spans, without_fences,
+)
 
 
 class CommunityValidationTests(unittest.TestCase):
@@ -250,6 +254,14 @@ class CommunityValidationTests(unittest.TestCase):
         ).encode())
         self.assertEqual(check(self.root), ["README.md: missing local link target absent.md"])
 
+    def test_link_labels_wrap_within_a_paragraph(self):
+        self.write("README.md", (
+            "# Guide\n\n"
+            "Read the [missing\nguide](absent.md) and the [wrapped\n  anchor](#guide).\n\n"
+            "This [label\n\nends with its paragraph](other-paragraph.md).\n"
+        ).encode())
+        self.assertEqual(check(self.root), ["README.md: missing local link target absent.md"])
+
     def test_uppercase_suffixes_and_explicit_anchors(self):
         self.write("Guide.MD", (
             '<a ID="KeepCase"></a>\n<span id=plain></span>\n'
@@ -406,6 +418,49 @@ class CommunityValidationTests(unittest.TestCase):
         self.write("README.md", b"# Guide\n")
         self.write("orphan.txt", b"content\n=======\n")
         self.assertTrue(any("orphan.txt: possible merge conflict" in e for e in check(self.root)))
+
+
+class SupportedHelperTests(unittest.TestCase):
+    """Other OpenTLV repositories import these helpers from a pinned checkout."""
+
+    def test_extract_links_outside_code(self):
+        text = (
+            "# Title\n\n```md\n[fenced](fenced.md)\n```\n\n"
+            '`[span](span.md)` [inline](inline.md "Title") ![image](<image file.png>)\n'
+            "[wrapped\nlabel](wrapped.md) <https://example.org/auto>\n"
+            '<a href="html.md">HTML</a> See https://github.com/OpenTLV/.github/blob/main/SUPPORT.md.\n\n'
+            "[reference]: reference.md\n"
+        )
+        masked = without_code_spans(without_fences(text))
+        self.assertEqual(len(masked.splitlines()), len(text.splitlines()))
+        self.assertEqual(markdown_links(masked), sorted([
+            "https://example.org/auto", "html.md", "image file.png", "inline.md",
+            "reference.md", "wrapped.md",
+            "https://github.com/OpenTLV/.github/blob/main/SUPPORT.md",
+        ]))
+
+    def test_repository_file_urls_resolve_in_the_given_checkout(self):
+        with (tempfile.TemporaryDirectory() as governance,
+              tempfile.TemporaryDirectory() as consumer):
+            governance = Path(governance)
+            (governance / "docs").mkdir()
+            (governance / "docs" / "policy.md").write_text("# Reporting\n", encoding="utf-8")
+            base = "https://github.com/OpenTLV/.github/blob/main/"
+            targets = [base + "docs/policy.md#reporting", base + "docs/policy.md#absent",
+                       base + "missing.md", "https://example.org/other.md"]
+            self.assertEqual(check_link_targets(governance, Path(consumer) / "README.md", targets), [
+                f"missing local Markdown anchor {targets[1]}",
+                f"missing local link target {targets[2]}",
+            ])
+
+    def test_repository_files_pattern(self):
+        for path, expected in (("/OpenTLV/.github/blob/main/README.md", True),
+                               ("/opentlv/.GITHUB/blob/main/docs/a.md", True),
+                               ("/OpenTLV/.github/blob/v1.0/README.md", False),
+                               ("/OpenTLV/.github/BLOB/main/README.md", False),
+                               ("/other/.github/blob/main/README.md", False)):
+            with self.subTest(path=path):
+                self.assertEqual(bool(re.match(REPOSITORY_FILES, path)), expected)
 
 
 if __name__ == "__main__":
