@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Document how other OpenTLV repositories run the release publisher from a pinned checkout of this repository. (#84)
 - Document the link-checking helpers that other OpenTLV repositories may import from the community checker. (#82)
 - Document how OpenTLV repositories name, scope, and close release milestones, and when an issue counts as completed for a release. (#79)
 

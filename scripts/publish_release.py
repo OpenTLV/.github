@@ -34,11 +34,12 @@ def verify_tag(oid, tag, sha, fingerprint):
         raise ValueError(f"{tag} is not an annotated tag")
     # These fields are part of the signed payload. Peeling the ref to a
     # commit would also allow a differently named tag or a tag of another tag.
-    payload = subprocess.check_output(["git", "cat-file", "tag", oid])
-    header = f"object {sha}\ntype commit\ntag {tag}\n".encode("ascii")
-    if not payload.startswith(header):
+    payload = run("git", "cat-file", "tag", oid).stdout
+    if not payload.startswith(f"object {sha}\ntype commit\ntag {tag}\n"):
         raise ValueError(f"Tag object {oid} does not directly name {tag} on {sha}")
     status = run("git", "verify-tag", "--raw", oid).stderr
+    # GnuPG also reports VALIDSIG for expired or revoked keys. Git already fails
+    # verify-tag for them; rejecting their status lines does not rely on that.
     signatures = re.findall(r"^\[GNUPG:\] VALIDSIG ([0-9A-F]+) ", status, re.MULTILINE)
     invalid = tuple(f"[GNUPG:] {code} " for code in
                     ("BADSIG", "ERRSIG", "REVKEYSIG", "EXPKEYSIG", "EXPSIG"))

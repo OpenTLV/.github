@@ -154,6 +154,18 @@ checkout of this repository to check their own documentation.
 `SupportedHelperTests` in `tests/test_check_community.py` covers these helpers.
 Keep them compatible, or migrate the consumers before they move their pins.
 
+The release publisher's supported interface is its
+[command line](releases.md#run-the-publisher-in-another-repository).
+`CommandLineContractTests` and `test_command_line_reports_outcomes` in
+`tests/test_publish_release.py` cover it. Release rehearsals in other OpenTLV
+repositories also subclass `PublishTests` in that file. They use its `command`
+helper and `publisher` import, and its `fingerprint`, `notes`, `releases`, and
+`creates` attributes. They also rely on its setup: a temporary signing key,
+the `work` checkout as the current directory with origin `../remote.git`, and
+patched `run` and `sleep`. This fixture is not a supported interface. Keep it
+compatible until those rehearsals use their own fixtures, and check them at
+both the old and the new pin when they move.
+
 Markdown and YAML suffixes are matched case-insensitively. Git paths with invalid
 UTF-8 bytes are reported using byte escapes, and validation continues.
 
