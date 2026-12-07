@@ -159,9 +159,9 @@ closing issues, deferring work, and closing a milestone.
 
 ## Changelogs
 
-For future changelog updates across OpenTLV repositories, use a root
-`CHANGELOG.md` following [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
-and [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+Each OpenTLV repository keeps a root `CHANGELOG.md` following
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - When there are pending changes, use `## [Unreleased]` as the first version
   section. Add notable changes there as work lands, grouped under

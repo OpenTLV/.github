@@ -5,10 +5,8 @@ Each repository owns its Full CI and release workflow. Only its release
 workflow creates release tags. The tag, GitHub Release, and changelog entry
 all identify the same version and the same commit from `main`.
 
-The first release in `OpenTLV/.github` will be `0.1.0-rc.1`. The
-[release workflow](../.github/workflows/release.yml) uses the display name
-`OpenTLV community defaults`. [Verify the prerelease and its stable promotion](#verify-the-first-releases-in-opentlvgithub)
-in this repository.
+In OpenTLV/.github, the [release workflow](../.github/workflows/release.yml)
+uses the display name `OpenTLV community defaults`.
 
 ## What each repository configures
 
@@ -118,7 +116,9 @@ in this repository.
 ## Use the changelog CLI in another repository
 
 In the consuming workflow's read-only job, use Python 3.10 or later and replace the `ref` placeholder with
-the reviewed, full commit SHA of OpenTLV/.github containing the CLI. The
+the reviewed, full commit SHA of OpenTLV/.github containing the CLI. CI tests
+the tools only with the version in [`.python-version`](../.python-version);
+maintainers check the minimum versions locally when the tools change. The
 candidate checkout stays at the workspace root. The CLI resolves links in its
 changelog against the consuming repository and its pinned commit.
 
@@ -147,7 +147,7 @@ steps:
 ## Run the publisher in another repository
 
 A consuming repository's publication job runs the publisher from the same
-pinned checkout of OpenTLV/.github, using Python 3.11 or later. Prepare the
+pinned checkout of OpenTLV/.github, using Python 3.11 or later for `-P`. Prepare the
 job as the [release workflow](../.github/workflows/release.yml) does. Check
 out the candidate at the dispatch SHA in the workspace root. Import the signing
 key into a temporary `GNUPGHOME`. Set the release App's Git identity. Run
@@ -362,40 +362,18 @@ Fetch and verify each tag with the independently retained test public key.
 and its SHA. Capture remote object IDs with `git ls-remote --refs origin
 refs/tags/TAG` and record them alongside the rehearsal results.
 
-## Verify the first releases in OpenTLV/.github
-
-1. Merge the dated `0.1.0-rc.1` changelog section into `main`. In
-   **Actions → Release → Run workflow**, choose `main` and enter `0.1.0-rc.1`,
-   or run `gh workflow run release.yml --repo OpenTLV/.github --ref main -f version=0.1.0-rc.1`.
-2. Record the workflow run and Release links, dispatch SHA and active tag
-   ruleset IDs in [issue #69](https://github.com/OpenTLV/.github/issues/69).
-   Check that `quality` and `workflow-analyzers` passed for that SHA.
-3. Fetch the release tag and run `git verify-tag --raw v0.1.0-rc.1` with the
-   independently retained public key. Check the signing fingerprint in
-   `VALIDSIG` against `DBD1FDDBAB9D0C849B9375C7C4FF45FD827A996C`. Inspect
-   `git cat-file -p refs/tags/v0.1.0-rc.1` for the embedded tag name,
-   direct target type `commit` and exact dispatch SHA.
-4. Check the published title, Markdown body and links against the changelog
-   section at the dispatch SHA. Verify the Release is a prerelease and
-   record the results in #69.
-5. After verifying the RC, prepare the dated `0.1.0` section in a separate
-   PR using the promotion example below. Merge it, dispatch `0.1.0` on
-   `main`, and repeat the checks for the new tag and commit. The published
-   stable Release must have its prerelease flag cleared.
-
 ## Example promotion from prerelease to stable
 
-In `OpenTLV/.github`, the heading
-`## [0.1.0-rc.1] - 2026-11-19` yields tag `v0.1.0-rc.1` and a GitHub
-prerelease titled `OpenTLV community defaults 0.1.0-rc.1`.
+To promote a prerelease, keep its published changelog section intact and add a
+stable section above it, including any fixes made since the prerelease.
 
-Keep the published prerelease section intact. Add a stable section above it
-and include any fixes made since the prerelease. For example, the first
-stable release includes a fix for delayed release listings. Replace
-`YYYY-MM-DD` with the stable release date.
+For example, in OpenTLV/.github the heading `## [0.1.0-rc.1] - 2026-11-19`
+produced tag `v0.1.0-rc.1` and a GitHub prerelease titled
+`OpenTLV community defaults 0.1.0-rc.1`. Its promotion added this section,
+including a fix made after the prerelease:
 
 ```markdown
-## [0.1.0] - YYYY-MM-DD
+## [0.1.0] - 2026-11-19
 
 ### Fixed
 
@@ -406,6 +384,8 @@ stable release includes a fix for delayed release listings. Replace
 - Promote `0.1.0-rc.1` to stable.
 ```
 
-Run Full CI on the new `main` commit containing this stable section. After it
-passes, the workflow signs `v0.1.0` on that commit and publishes
+Full CI ran on the new `main` commit that contains this stable section. The
+workflow then signed `v0.1.0` on that commit and published
 `OpenTLV community defaults 0.1.0` as a stable Release with the entries above.
+[Issue #69](https://github.com/OpenTLV/.github/issues/69) records the
+verification of both releases.
