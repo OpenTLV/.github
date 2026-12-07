@@ -93,14 +93,14 @@ whether secret scopes and access policies were inspected and approved.
 [Actions policy reference](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization).
 
 Dependency graph, Dependabot alerts/security updates, and private vulnerability
-reporting must be inspected separately from committed configuration. Their
-enablement and UI acceptance work remain tracked in #1/#2 through the
-[adoption guide](adoption.md); do not create competing completion checklists here.
+reporting must be inspected separately from committed configuration. Record
+their enablement and UI acceptance evidence in the [adoption guide](adoption.md);
+do not create competing completion checklists here.
 
 Inspect secret-scanning and repository push-protection settings individually
 using the [secret protection procedure](adoption.md#secret-scanning-and-push-protection)
-and private alert-handling guidance in SECURITY.md. Issue #13 owns this follow-up;
-documentation and configuration files do not enable these controls themselves.
+and private alert-handling guidance in SECURITY.md. Documentation and
+configuration files do not enable these controls themselves.
 
 CodeQL is eligible for public repositories and supports this repository's Python
 helpers and GitHub Actions workflows. It is a reasonable optional addition for
@@ -176,6 +176,6 @@ permissions separate from repository and organization defaults.
    unsigned commits without rewriting main. Review the baseline after team,
    workflow, plan, visibility, or status-check changes.
 
-Track settings changes and separately approved enforcement validation in
-[issue #10](https://github.com/OpenTLV/.github/issues/10). Do not mark the baseline
-enforced until the corresponding evidence exists.
+Track settings changes and separately approved enforcement validation in an
+issue in the affected repository. Do not mark the baseline enforced until the
+corresponding evidence exists.

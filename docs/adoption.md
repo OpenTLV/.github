@@ -21,12 +21,9 @@ uses the shared forms. GitHub applies a default label only when that label
 already exists in the repository where the issue is filed.
 The Task and Epic forms use the corresponding organization issue types.
 
-The shared chooser offers Bug report for reproducible defects, Feature request
-for new capabilities, Task for defined implementation work, Chore for maintenance,
-tooling, or documentation work, and Epic for larger coordinated work using native
-GitHub sub-issues. Chore's Validation field is optional; existing required fields
-are unchanged.
-Blank issues are disabled for general contributors. GitHub still offers its
+The [contribution guide](../CONTRIBUTING.md#choosing-an-issue-form) explains
+when to use each shared form. Blank issues are disabled for general
+contributors. GitHub still offers its
 built-in **Blank issue** option, labeled **Maintainers only**, to users with
 Write, Maintain, or Admin access. This setting is not an Admin-only permission
 boundary. Component-specific forms belong in the consuming repository;
@@ -73,20 +70,10 @@ The email contact is an independent-of-GitHub fallback for security reports and
 the direct private project contact for conduct concerns. A profile link identifies
 the owner; it is not a private message channel.
 
-On 2026-11-17, read-only checks of public repository metadata and
-`GET /repos/{owner}/{repo}/private-vulnerability-reporting` returned:
-
-| Repository | Visibility/state | Private vulnerability reporting |
-| --- | --- | --- |
-| OpenTLV/.github | Public, not archived; default branch `main` | `enabled: true` |
-| OpenTLV/opentlv | Public, not archived; default branch `main` | `enabled: true` |
-
-This confirms configured enablement on that date for these two repositories,
-not every OpenTLV repository. It does not prove reporter-side form access,
-notification delivery, monitoring, or response time. No report was submitted,
-no settings were changed, and no vulnerability details or credentials were used.
-The older baseline below is historical evidence; this check updates only private
-reporting configuration status for the two named repositories.
+The [follow-up evidence](#follow-up-evidence-and-remaining-checks) records
+which routes have been verified and which checks remain. Enablement confirmed
+through the API does not prove reporter-side form access, notification
+delivery, monitoring, or response time.
 
 Maintainers should keep these routes usable:
 
@@ -120,7 +107,8 @@ response deadline. An independent project contact for conduct reports involving
 the designated maintainer has not been appointed; the conduct policy explains
 available escalation routes and that limitation. Do not redirect sensitive
 reports to public issues or misuse security advisories for conduct complaints.
-Track remaining verification in [issue #28](https://github.com/OpenTLV/.github/issues/28).
+[Issue #28](https://github.com/OpenTLV/.github/issues/28) records the reporting
+routes and their verification limits.
 
 ## Dependency security settings
 
@@ -208,9 +196,9 @@ Retain native protections and repository-local workflows; no additional
 orchestrator is needed for this evaluation.
 
 Alert handling follows the [security policy](../SECURITY.md#leaked-credentials-and-secret-scanning-alerts).
-Approval boundaries follow the [governance baseline](governance.md). Live settings
-and evidence are tracked in [issue #13](https://github.com/OpenTLV/.github/issues/13),
-coordinated with #10.
+Approval boundaries follow the [governance baseline](governance.md). The
+verified OpenTLV/.github settings are recorded in
+[issue #13](https://github.com/OpenTLV/.github/issues/13).
 
 ## Deployment acceptance procedure
 
@@ -279,8 +267,8 @@ API results collected after the initial baseline.
 | Dependency graph | `OpenTLV/.github` and `OpenTLV/opentlv`, maintainer settings screenshots recorded by 2026-11-17 in [#10](https://github.com/OpenTLV/.github/issues/10) | On in both repositories. This supersedes the earlier disabled observation. |
 | Dependabot alerts | Both repositories, maintainer settings screenshots recorded by 2026-11-17 in [#10](https://github.com/OpenTLV/.github/issues/10) | On in both repositories. |
 | Dependabot security updates | Both repositories, maintainer settings screenshots recorded by 2026-11-17 in [#10](https://github.com/OpenTLV/.github/issues/10) | On in both repositories. |
-| Private vulnerability reporting | `OpenTLV/.github` and `OpenTLV/opentlv`, repository API on 2026-11-17 and 2026-11-18 | `enabled: true` in both repositories. Opening the reporting flow as a signed-in non-maintainer remains untested. The reporting routes are tracked in [#28](https://github.com/OpenTLV/.github/issues/28). |
-| Conduct reporting to repository admins | `OpenTLV/.github` and `OpenTLV/opentlv`, signed-in non-maintainer UI check pending in [#28](https://github.com/OpenTLV/.github/issues/28) | Availability of **Report to repository admins** and the recipient remain unverified. |
+| Private vulnerability reporting | `OpenTLV/.github` and `OpenTLV/opentlv`, repository API on 2026-11-17 and 2026-11-18 | `enabled: true` in both repositories. Opening the reporting flow as a signed-in non-maintainer remains untested. The reporting routes are recorded in [#28](https://github.com/OpenTLV/.github/issues/28). |
+| Conduct reporting to repository admins | `OpenTLV/.github` and `OpenTLV/opentlv`, signed-in non-maintainer UI check not yet performed; see [#28](https://github.com/OpenTLV/.github/issues/28) | Availability of **Report to repository admins** and the recipient remain unverified. |
 
 Keep sanitized verification artifacts outside Git in the ignored
 `.cache/deployment-verification/` directory. Record public evidence URLs and
