@@ -32,23 +32,10 @@ DEFINITION = re.compile(
 )
 LINK_TOKEN = re.compile(rf"{ESCAPE}|\[|\]")
 INLINE_END = re.compile(rf"(?:\s+{TITLE})?\s*\)")
-HTML_LITERAL = re.compile(
-    r"<!--.*?(?:-->|\Z)|<(?P<tag>pre|code|script|style|textarea)\b[^>]*>.*?</(?P=tag)\s*>",
-    re.IGNORECASE | re.DOTALL,
-)
-# CommonMark block tags suspend Markdown parsing through the next blank line.
-HTML_BLOCK = re.compile(
-    r"^ {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|"
-    r"col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|"
-    r"form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|"
-    r"nav|ol|p|param|section|summary|table|tbody|td|tfoot|th|thead|title|tr|ul)"
-    r"(?=[ \t\n/>]|$)[^\n]*(?:\n(?![ \t]*$)[^\n]*)*",
-    re.IGNORECASE | re.MULTILINE,
-)
-HTML_TAG = re.compile(r"""</?[A-Za-z][\w:-]*(?:\s+(?:[^<>'"]|"[^"]*"|'[^']*')*)?\s*/?>""")
-HTML_ATTRIBUTE = re.compile(
-    r"""(?P<name>[\w:-]+)(?:\s*=\s*(?P<value>"[^"]*"|'[^']*'|[^\s"'=<>`]+))?"""
-)
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# Escapes and angle-bracket link destinations such as <my notes.md> are not HTML.
+NOT_HTML = re.compile(rf"{ESCAPE}|(?<=\]\(|\]:)\s*{ANGLE_URL}")
+RAW_HTML = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<[!?]")
 
 
 def blank(text):
@@ -128,6 +115,15 @@ def inline_mask(text):
 
     blocks = re.split(r"(^ {0,3}#{1,6}[ \t][^\n]*(?:\n|$)|\n[ \t]*\n)", text, flags=re.MULTILINE)
     return "".join(mask_paragraph(block) for block in blocks)
+
+
+def reject_raw_html(mask):
+    """Fail closed: raw HTML could hide headings and links from this parser."""
+    tag = RAW_HTML.search(NOT_HTML.sub(lambda m: blank(m[0]), mask))
+    if tag:
+        line = mask.count("\n", 0, tag.start()) + 1
+        raise ValueError(f"line {line}: raw HTML is not supported; "
+                         "use Markdown, a code span or a backslash escape")
 
 
 def section(mask, version):
@@ -248,20 +244,6 @@ def replace_spans(text, edits):
 def rewrite_body(body, mask, definitions, links):
     used = {}
     edits = []
-    for tag in HTML_TAG.finditer(mask):
-        for attr in HTML_ATTRIBUTE.finditer(tag[0]):
-            if attr["name"].lower() not in {"href", "src"} or not attr["value"]:
-                continue
-            start, end = attr.span("value")
-            if attr["value"][0] in {"'", '"'}:
-                start += 1
-                end -= 1
-            start += tag.start()
-            end += tag.start()
-            target = body[start:end]
-            edits.append((start, end, links.resolve(target, attr["name"].lower() == "src")))
-    mask = HTML_BLOCK.sub(lambda m: blank(m[0]), mask)
-    mask = HTML_TAG.sub(lambda m: blank(m[0]), mask)
     stack = []
     skip = 0
     for token in LINK_TOKEN.finditer(mask):
@@ -298,13 +280,13 @@ def rewrite_body(body, mask, definitions, links):
 
 def release_notes(changelog: Path, version: str) -> str:
     text = changelog.read_text(encoding="utf-8")
-    mask = inline_mask(block_mask(text))
-    mask = HTML_LITERAL.sub(lambda m: blank(m[0]), mask)
-    markdown = HTML_BLOCK.sub(lambda m: blank(m[0]), mask)
-    start, end = section(markdown, version)
+    # Comments stay allowed for license headers and are kept as written.
+    mask = COMMENT.sub(lambda m: blank(m[0]), inline_mask(block_mask(text)))
+    reject_raw_html(mask)
+    start, end = section(mask, version)
     definitions = {}
     inside = []
-    for definition in DEFINITION.finditer(markdown):
+    for definition in DEFINITION.finditer(mask):
         key = label_key(definition[1])
         definitions.setdefault(key, definition)
         if start <= definition.start() < end:
