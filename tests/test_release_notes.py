@@ -100,7 +100,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.changelog.write_text(self.changelog_text(
             "- Read [notes](guide(v2).md?choice=1#top \"Title\") or [this](#added).\n"
             "- See [a file][file] or ![map][img].\n"
-            '- <a class="doc" href="/README.md">Readme</a>\n'
+            "- Open [the readme](</README.md>) or [the notes](<my notes.md>).\n"
             "- ``[example](keep.me) and ` [other]``\n\n"
             "[unused]: unrelated.md\n[file]: <../old notes.md> 'Notes'\n"
             "[img]: ../img/map.png\n"
@@ -116,7 +116,7 @@ class ReleaseNotesTests(unittest.TestCase):
             f'- Read [notes]({blob}/docs/guide%28v2%29.md?choice=1#top "Title") or '
             f'[this]({blob}/docs/history.md#added).\n'
             "- See [a file][file] or ![map][img].\n"
-            f'- <a class="doc" href="{blob}/README.md">Readme</a>\n'
+            f"- Open [the readme](<{blob}/README.md>) or [the notes](<{blob}/docs/my%20notes.md>).\n"
             "- ``[example](keep.me) and ` [other]``\n\n"
             f"[file]: <{blob}/old%20notes.md> 'Notes'\n[img]: {raw}/img/map.png\n"
         ))
@@ -147,22 +147,53 @@ class ReleaseNotesTests(unittest.TestCase):
                              body.replace("(docs/help.md)",
                                           f"(https://github.com/another/repo/blob/{revision}/docs/help.md)"))
 
-    def test_section_boundaries_ignore_nested_headings_and_html_examples(self):
+    def test_section_boundaries_ignore_nested_headings_and_comments(self):
         examples = (
             "- List item\n  ## [9.0.0] - 2026-01-01\n  Continued item.\n\n"
-            "<pre>\n## [8.0.0] - 2026-01-01\n[example](example.md)\n</pre>\n\n"
-            "<div>\n## [7.0.0] - 2026-01-01\n</div>\n\n"
+            "<!--\n## [8.0.0] - 2026-01-01\n[example](example.md)\n-->\n\n"
             "Inline `<!--` and ``[relative](example.md)`` remain literal.\n"
         )
-        self.changelog.write_text(self.changelog_text(examples)
+        self.changelog.write_text("<!--\nSPDX-License-Identifier: MIT\n-->\n\n"
+                                  + self.changelog_text(examples)
                                   + "\n## [0.0.1] - 2020-01-01\n\nOld.\n", encoding="utf-8")
         self.assertEqual(release_notes(self.changelog, "1.2.3"), examples)
 
+    def test_raw_html_fails_closed_anywhere_in_changelog(self):
+        for html in ("<pre>\n## [8.0.0] - 2026-01-01\n</pre>", "<div>", "</div>", "<br>",
+                     "<br/>", '<a href="/README.md">Readme</a>', "Use Option<T>.",
+                     "<div\n## [7.0.0] - 2026-01-01", "<pre", '<img alt="<" src="map.png">',
+                     "<!DOCTYPE html>", "<?php ?>"):
+            for changelog in (f"{html}\n\n" + self.changelog_text("- Notes.\n"),
+                              self.changelog_text(f"- Notes.\n\n{html}\n"),
+                              self.changelog_text("- Notes.\n\n## [1.0.0] - 2020-01-01\n\n"
+                                                  f"{html}\n")):
+                with self.subTest(changelog=changelog):
+                    self.changelog.write_text(changelog, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "raw HTML is not supported"):
+                        release_notes(self.changelog, "1.2.3")
+        body = ("- Keep \\<b>, `<b>`, <https://example.org>, <team@example.org>,\n"
+                "  <opentlv/tlv.h>, <my_tag>, <svg:rect>, a <- b and x < y as text.\n")
+        self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+        self.assertEqual(release_notes(self.changelog, "1.2.3"), body)
+
+    def test_link_outside_repository_or_empty_notes(self):
+        self.changelog.write_text(self.changelog_text("- Notes.\n"), encoding="utf-8")
+        self.commit()
+        for body, error in (("- [Up](../outside.md)\n", "leaves the candidate repository"),
+                            ("[unused]: https://example.org\n", "has no notes")):
+            with self.subTest(body=body):
+                self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+                with (patch.dict(os.environ, {"GITHUB_REPOSITORY": "OpenTLV/consumer"}),
+                      self.assertRaisesRegex(ValueError, error)):
+                    release_notes(self.changelog, "1.2.3")
+
     def test_cli_invalid_input_does_not_write_output(self):
-        self.changelog.write_text(self.changelog_text("No release.\n"), encoding="utf-8")
+        self.changelog.write_text("# Changelog\n\n## [Unreleased]\n\n- Pending.\n", encoding="utf-8")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--version", "1.0.0", "--changelog",
-             str(self.changelog), "--output", str(self.output)], capture_output=True,
+             str(self.changelog), "--output", str(self.output)], capture_output=True, text=True,
         )
         self.assertNotEqual(result.returncode, 0)
+        # Downstream release rehearsals assert this text.
+        self.assertIn("expected a dated release heading", result.stderr)
         self.assertFalse(self.output.exists())
