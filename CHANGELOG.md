@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Document how OpenTLV repositories name, scope, and close release milestones, and when an issue counts as completed for a release. (#79)
+
 ### Changed
 
 - Write changelog issue references as plain `(#N)`, without backticks. (#75)

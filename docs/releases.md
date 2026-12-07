@@ -206,6 +206,27 @@ Once the release appears, it verifies the stored metadata against the candidate.
 | Tag is lightweight, unsigned, signed by an unapproved key, or names a different version or commit | Stop and report the conflict. The existing tag is immutable. |
 | Release or remote state conflicts with the expected publication | Stop for maintainer review. Preserve the existing publication. |
 
+## Complete the release milestone
+
+Each release has a `vX.Y.Z` milestone, set up as described in the
+[milestone guidance](../CONTRIBUTING.md#milestones). Maintainers manage it
+by hand. No workflow or CI check enforces these steps.
+
+- Close an issue as **Completed** only when every mandatory acceptance
+  criterion is met. If an optional or deferred check was not run, record that
+  in the issue instead of marking it as passed. If required work remains,
+  keep the issue open, or narrow its criteria and track the rest in a new issue.
+- A completed issue stays in the milestone of the version that delivered it.
+  Remove issues closed as **Not planned** or **Duplicate** from the milestone.
+- Before the final release, move each unfinished issue to a later milestone,
+  or remove its milestone to return it to the backlog.
+- Close the milestone only after the final version is
+  [published](#publish-a-version) and you have verified its signed tag and
+  its GitHub Release title, notes, and cleared prerelease flag. Publishing a
+  prerelease leaves the milestone open.
+- Keep closed milestones as release history. Do not delete or rename them,
+  and do not reassign their issues.
+
 ## Signing key rotation
 
 Store the private key in the repository's protected release environment or a
