@@ -50,6 +50,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # Rebuild the notes from the pinned commit; the output is deterministic,
+      # so publication depends only on its own checkout, not an earlier job.
       - name: Extract notes from the tested commit
         env:
           VERSION: ${{ inputs.version }}

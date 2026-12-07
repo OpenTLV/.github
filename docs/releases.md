@@ -144,6 +144,26 @@ steps:
         --changelog CHANGELOG.md --version "$VERSION" --output release-notes.md
 ```
 
+## Run the publisher in another repository
+
+A consuming repository's publication job runs the publisher from the same
+pinned checkout of OpenTLV/.github, using Python 3.11 or later. Prepare the
+job as the [release workflow](../.github/workflows/release.yml) does. Check
+out the candidate at the dispatch SHA in the workspace root. Import the signing
+key into a temporary `GNUPGHOME`. Set the release App's Git identity. Run
+`gh auth setup-git` with the App token in `GH_TOKEN`. Then run:
+
+```sh
+PYTHONPATH="$GITHUB_WORKSPACE/release-tools" python3 -B -P -m scripts.publish_release \
+  --version "$VERSION" --sha "$GITHUB_SHA" --display-name "$DISPLAY_NAME" \
+  --fingerprint "$RELEASE_SIGNING_FINGERPRINT" --notes "$RUNNER_TEMP/release-notes.md"
+```
+
+`-P` keeps the consuming repository's own `scripts` directory from shadowing
+the tools. The publisher reads `GITHUB_REPOSITORY` and publishes through the
+`origin` remote. When it stops, it exits with a non-zero status and a message.
+These options and environment variables are the supported interface.
+
 ## Publish a version
 
 1. **Pin the candidate.** Dispatch the repository's release workflow from
@@ -194,6 +214,10 @@ initial run to retain the version and dispatch SHA even if `main` has advanced.
 Under the same concurrency
 group, read the remote state again, including after an ambiguous push or API
 response. An access or network error leaves that state unknown and stops the run.
+The publisher reads the remote tag again after pushing it. It checks that the
+fetched tag matches the listed one, and checks the tag once more after the
+Release is confirmed. If the tag no longer names the verified object, the
+publisher stops and reports the conflict for maintainer review.
 
 After running `gh release create`, the publisher checks the releases list
 immediately. If GitHub returns the list but omits the new release, the
