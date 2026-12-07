@@ -17,14 +17,14 @@ unlocked build dependencies. The backend is also included in the full graph.
 This verifies source inputs, not a bit-for-bit reproducible locally built wheel.
 A future REUSE update with compatible wheels can remove this exception.
 
-The three local Python hooks use `language: system` and run from the
-hash-locked development environment.
+All pre-commit hooks use `language: system` and run from the hash-locked
+development environment.
 Activate the repository virtual environment before invoking hooks, including
-commits from an editor; dependencies are no longer installed automatically for
+commits from an editor; dependencies are not installed automatically for
 these hooks. Missing tools fail the checks.
 
-The development graph includes pre-commit's environment helpers, REUSE's license
-parsing and templating dependencies, and PyYAML.
+The development graph includes pre-commit's environment helpers, PyMarkdown,
+REUSE's license parsing and templating dependencies, and PyYAML.
 `requirements-dev.in` holds direct pins; `requirements-dev.txt` is the generated
 full graph. Existing zizmor wheel hashes and actionlint archive verification
 remain separate and unchanged; see [GitHub Actions checks](actions-checks.md).
@@ -110,13 +110,6 @@ security fixes appear, as part of [tooling maintenance](development.md#tooling-a
   and setup-python downloads are outside the Python requirements lock. We do not
   add an unverified pip upgrade. CI retains SHA-pinned official setup/checkout
   actions, read-only permissions, and disabled checkout credential persistence.
-- The Markdown hook still installs from a reviewed full Git commit SHA and uses
-  the pinned Node.js 24.22.3 runtime. Its npm dependency resolution and Node
-  download are outside pip hash verification and are not a repository-owned npm
-  lock. Keeping the existing isolated hook avoids adding a second JavaScript
-  dependency-management system solely for one linter. Review hook/runtime
-  updates and retain the pinned source revision; evaluate npm locking separately
-  if this tooling grows. The Python nodeenv helper itself is in the Python lock.
 - Developer-installed unrelated tools and packages are outside this guarantee.
   Do not install unlocked extras into the CI environment or add Python
   `additional_dependencies` to hooks without extending this policy and lock.

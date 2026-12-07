@@ -44,10 +44,11 @@ until all checks pass. Coverage differs by hook:
 | REUSE | Repository files, including non-ignored untracked files, subject to REUSE exclusions such as license texts, metadata sidecars, empty files, and symlinks; ignores the hook's filename list. |
 | Regression tests | Runs the test suite regardless of the selected filenames. |
 
-The three local hooks use `language: system`, `pass_filenames: false`, and
-`always_run: true`. They use the activated, hash-locked Python environment instead
-of installing dependencies in separate hook environments.
-Consequently, a pre-commit filename selection does not restrict their scope.
+All hooks use `language: system` and run tools from the activated, hash-locked
+Python environment instead of installing dependencies in separate hook
+environments. The community checker, regression tests, and REUSE also use
+`pass_filenames: false` and `always_run: true`, so a pre-commit filename
+selection does not restrict their scope.
 Untracked files inside ignored directories such as `.cache/` and `.venv/` are
 excluded from repository scans.
 
@@ -59,7 +60,7 @@ The community checker validates UTF-8, LF endings, trailing whitespace, final
 newlines, conflict markers, local Markdown link targets, YAML/JSON syntax, and
 basic issue form structure. Repository files are limited to 1 MiB each; large
 verification artifacts belong in the ignored `.cache/` directory. The Markdown
-linter uses `.markdownlint.json`: line-length limits are disabled for readable
+linter, PyMarkdown, uses `.pymarkdown`: line-length limits are disabled for readable
 tables and URLs, and a top-level heading is not required because the PR template
 starts at heading level two. Regression tests exercise valid and invalid files.
 Local validation does not establish GitHub form rendering or submission behavior.
@@ -191,10 +192,9 @@ Follow the [licensing instructions](licensing.md).
 
 ## Tooling and updates
 
-Pre-commit installs markdownlint-cli 0.45.0 from its pinned Git commit and an
-isolated Node.js 24.22.3 runtime; a global Node.js installation is not required.
-The first run needs network access to GitHub, PyPI, the npm registry, and the
-Node.js download service.
+Every pre-commit hook runs a tool from the hash-locked development environment,
+including PyMarkdown 0.9.42 for Markdown lint. Hooks install nothing and need no
+network access once that environment is installed.
 
 - Dependabot checks SHA-pinned workflow actions monthly for releases at least
   seven days old. GitHub generates Dependabot alerts only for actions referenced
@@ -207,8 +207,7 @@ Node.js download service.
   See [zizmor's advisory check](https://docs.zizmor.sh/audits/#known-vulnerable-actions).
 - Maintain direct Python pins in `requirements-dev.in` and regenerate
   `requirements-dev.txt` using the [dependency integrity policy](dependencies.md).
-  Local Python hooks use that environment and have no separate dependency pins.
-- Maintain hook revisions and the Node.js runtime manually.
+  Hooks use that environment and have no separate dependency pins.
 - Review analyzer releases monthly and when relevant security fixes appear.
   Follow the [analyzer integrity and update policy](actions-checks.md#suppressions-and-updates)
   for paired versions, artifact URLs, and hashes.

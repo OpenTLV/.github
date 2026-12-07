@@ -7,13 +7,16 @@ in parallel on Ubuntu 24.04 x86-64 with the
 - `quality` checks
   [lockfile reproducibility](dependencies.md#reproducing-and-updating-the-lock)
   and runs `pip check` and pre-commit (community validation, regression tests,
-  Markdown lint, and REUSE).
+  Markdown lint, and REUSE). It fails before pre-commit if GnuPG is missing,
+  because the release publisher tests would otherwise be skipped.
 - `workflow-analyzers` runs actionlint 1.7.12 and zizmor 1.32.0.
 
 The workflow runs on pull requests, pushes to `main`, manual dispatch, and every
 Monday at 06:23 UTC. Both jobs report on pull requests targeting `main`.
 The [release workflow](../.github/workflows/release.yml) also calls this workflow
 at the dispatch commit and requires both job conclusions to be `success`.
+Its `verify-full-ci` job enforces this, because a skipped job would not fail
+the called workflow.
 The [governance baseline](governance.md#main-branch-controls) lists
 the required-check policy and the last verified ruleset state.
 The job split is recorded in [issue #46](https://github.com/OpenTLV/.github/issues/46).

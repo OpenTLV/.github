@@ -64,6 +64,11 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
           python -m pip install --require-hashes --no-build-isolation --only-binary=:all: --no-binary=reuse -r requirements-dev.txt
           python -m pip check
+      # The release publisher tests skip without GnuPG; CI must run them.
+      - name: Require GnuPG for the release publisher tests
+        run: |
+          gpg --version
+          gpgconf --version
       - run: pre-commit run --all-files
 
   workflow-analyzers:
@@ -103,6 +108,8 @@ jobs:
           : "${GH_TOKEN:?GitHub token is required for online audits}"
           zizmor --strict-collection --collect=workflows .
 
+  # A skipped job does not fail the called workflow, so the release's
+  # full-ci result alone would not block publication if a job were skipped.
   verify-full-ci:
     if: ${{ !cancelled() && inputs.release-candidate }}
     needs: [quality, workflow-analyzers]
