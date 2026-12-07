@@ -35,7 +35,10 @@ INLINE_END = re.compile(rf"(?:\s+{TITLE})?\s*\)")
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 # Escapes and angle-bracket link destinations such as <my notes.md> are not HTML.
 NOT_HTML = re.compile(rf"{ESCAPE}|(?<=\]\(|\]:)\s*{ANGLE_URL}")
-RAW_HTML = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<[!?]")
+# Match where a tag starts, even if it is unclosed or spans lines, as HTML blocks
+# such as "<div" do. CommonMark tag names contain only letters, digits and
+# hyphens, so text such as <my_tag> or <svg:rect> stays literal.
+RAW_HTML = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?=\s|/?>|\Z)|<[!?]")
 
 
 def blank(text):

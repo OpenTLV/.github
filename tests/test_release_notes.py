@@ -161,6 +161,7 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_raw_html_fails_closed_anywhere_in_changelog(self):
         for html in ("<pre>\n## [8.0.0] - 2026-01-01\n</pre>", "<div>", "</div>", "<br>",
                      "<br/>", '<a href="/README.md">Readme</a>', "Use Option<T>.",
+                     "<div\n## [7.0.0] - 2026-01-01", "<pre", '<img alt="<" src="map.png">',
                      "<!DOCTYPE html>", "<?php ?>"):
             for changelog in (f"{html}\n\n" + self.changelog_text("- Notes.\n"),
                               self.changelog_text(f"- Notes.\n\n{html}\n"),
@@ -171,7 +172,7 @@ class ReleaseNotesTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "raw HTML is not supported"):
                         release_notes(self.changelog, "1.2.3")
         body = ("- Keep \\<b>, `<b>`, <https://example.org>, <team@example.org>,\n"
-                "  <opentlv/tlv.h>, a <- b and x < y as text.\n")
+                "  <opentlv/tlv.h>, <my_tag>, <svg:rect>, a <- b and x < y as text.\n")
         self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
         self.assertEqual(release_notes(self.changelog, "1.2.3"), body)
 
