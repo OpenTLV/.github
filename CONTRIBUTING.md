@@ -137,6 +137,26 @@ Branch prefixes and labels serve separate purposes: a `chore/` branch does not
 automatically apply a label. Contributors without label permissions can leave
 label selection to maintainers.
 
+## Milestones
+
+Each OpenTLV repository tracks the scope of each release with its own GitHub milestones.
+Setting a milestone requires Triage access or higher. Other contributors can
+leave this to maintainers.
+
+- Name each release milestone `vX.Y.Z`, matching the final release tag, for
+  example `v0.2.0`. Describe the release scope in the milestone description.
+  A due date is optional.
+- Assign the issues and epics in a release's scope to its milestone. Do not
+  assign pull requests. Milestone progress then counts planned work, not pull requests.
+- When an epic spans several releases, assign each child issue to the
+  milestone of the release that delivers it, and leave the epic itself
+  without a milestone.
+- Track prerelease work, such as `0.2.0-rc.1`, in the final version's
+  milestone. Do not create separate milestones for release candidates.
+
+The [release policy](docs/releases.md#complete-the-release-milestone) covers
+closing issues, deferring work, and closing a milestone.
+
 ## Changelogs
 
 For future changelog updates across OpenTLV repositories, use a root
