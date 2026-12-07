@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Lint Markdown with PyMarkdown from the locked Python development tools, so pre-commit no longer downloads Node.js or npm packages. (#85)
 - Stop release notes preparation when a changelog contains raw HTML outside code, instead of rewriting links inside HTML tags. HTML comments remain allowed. (#83)
 - Write changelog issue references as plain `(#N)`, without backticks. (#75)
 - Publish releases from all OpenTLV repositories with one organization release App, using a separate private key for each repository. (#75)
