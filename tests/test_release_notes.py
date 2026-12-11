@@ -128,6 +128,59 @@ class ReleaseNotesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     release_notes(self.changelog, "1.2.3")
 
+    def test_setext_level_two_headings_cannot_hide_a_section(self):
+        valid = self.changelog_text("- Notes.\n")
+        for candidate in ("Introduction\n---\n\n" + valid,
+                          "Introduction\n2. Still part of the title\n---\n\n" + valid,
+                          "Introduction\non two lines\n  --\t\n\n" + valid,
+                          valid.replace("## [Unreleased]", "[Unreleased]\n---"),
+                          valid.replace("## [1.2.3] - 2024-02-29", "[1.2.3] - 2024-02-29\n-"),
+                          valid.replace("- Notes.", "[Unreleased]\n----")):
+            with self.subTest(candidate=candidate):
+                self.changelog.write_text(candidate, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Setext"):
+                    release_notes(self.changelog, "1.2.3")
+
+    def test_literal_underlines_and_thematic_breaks_are_preserved(self):
+        body = ("Example.\n\n---\n\n~~~md\nTitle\n---\n~~~\n\n"
+                "    Title\n    ---\n\n> Title\n> ---\n\n- Title\n  ---\n\n"
+                "- Last item.\n---\n\n<!--\nTitle\n---\n-->\n")
+        self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+        self.assertEqual(release_notes(self.changelog, "1.2.3"), body)
+
+    def test_footer_definitions_cannot_interrupt_a_paragraph(self):
+        valid = self.changelog_text("- Notes.\n")
+        for paragraph in ("Ordinary text.", "- Last item.", "> Quoted text.",
+                          "Text.\n[lookalike]: https://example.org", "[lookalike]: unbalanced(",
+                          "Text.\u2028\u2028More text."):
+            with self.subTest(paragraph=paragraph):
+                self.changelog.write_text(valid.replace("\n\n[Unreleased]:", f"\n\n{paragraph}\n[Unreleased]:"),
+                                          encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "reference"):
+                    release_notes(self.changelog, "1.2.3")
+
+    def test_definitions_can_follow_a_closed_block(self):
+        for body in ("A title\n=======\n", "### Added\n", "~~~\ncode\n~~~\n",
+                     "Paragraph.\n\n---\n", "<!-- a block comment -->\n"):
+            with self.subTest(body=body):
+                candidate = self.changelog_text(body).replace("\n\n[Unreleased]:", "\n[Unreleased]:")
+                self.changelog.write_text(candidate, encoding="utf-8")
+                self.assertEqual(release_notes(self.changelog, "1.2.3"), body)
+
+    def test_definition_lookalike_in_prose_stays_in_the_notes(self):
+        body = "An example follows\n[guide]: https://example.org\n\nSee [guide].\n"
+        self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+        self.assertEqual(release_notes(self.changelog, "1.2.3"), body)
+
+    def test_nested_version_definition_cannot_override_the_footer(self):
+        for label in ("> [Unreleased]", "- [Unreleased]", "> - [Unreleased]",
+                      "- Item.\n\n    [Unreleased]", "> [\n> Unreleased\n> ]"):
+            with self.subTest(label=label):
+                body = f"- Notes.\n\n{label}: https://example.org/wrong\n"
+                self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "reference"):
+                    release_notes(self.changelog, "1.2.3")
+
     def test_preserve_markdown_and_inline_references(self):
         body = (
             "### Added\n\n- See [guide][  User   Guide ], [spec][], or [faq].\n"
@@ -266,19 +319,23 @@ class ReleaseNotesTests(unittest.TestCase):
             gate, = (s for s in jobs[job]["steps"] if "scripts/release_notes.py" in s.get("run", ""))
             # A local lightweight tag records whether the next step was reached.
             command = gate["run"] + '\ngit tag "v$VERSION"'
-            for candidate in (valid.replace("...HEAD", "...wrong"), valid):
-                with self.subTest(job=job, valid=candidate == valid):
+            cases = ((valid.replace("...HEAD", "...wrong"), "...HEAD"),
+                     ("Introduction\n---\n\n" + valid, "Setext"),
+                     (valid.replace("notes.\n\n[Unreleased]:", "notes.\n[Unreleased]:"), "reference"),
+                     (valid, None))
+            for candidate, error in cases:
+                with self.subTest(job=job, error=error):
                     self.changelog.write_text(candidate, encoding="utf-8")
                     env = dict(os.environ, GITHUB_SHA=self.commit(), VERSION="1.2.3", RUNNER_TEMP=str(self.root))
                     result = subprocess.run(["bash", "-ec", command], cwd=self.root, env=env,
                                             capture_output=True, text=True)
-                    if candidate == valid:
+                    if error is None:
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(self.git("rev-parse", "v1.2.3"), env["GITHUB_SHA"])
                         self.git("tag", "-d", "v1.2.3")
                     else:
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("...HEAD", result.stderr)
+                        self.assertIn(error, result.stderr)
                         self.assertEqual(self.git("tag", "--list"), "")
 
     def test_release_workflow_gates_full_ci_and_tag_creation(self):

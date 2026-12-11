@@ -4,6 +4,7 @@ import argparse
 from datetime import date
 from functools import cached_property
 import html
+from io import StringIO
 import os
 from pathlib import Path
 import posixpath
@@ -19,6 +20,10 @@ SEMVER = re.compile(
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )
 HEADING = re.compile(r"^ {0,3}##(?:[ \t]+(.*?))?[ \t]*$", re.MULTILINE)
+ATX = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+SETEXT = re.compile(r"^ {0,3}(-+|=+)[ \t]*$")
+THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
+CONTAINER_PREFIX = re.compile(r"^(?: {0,3}(?:>[ \t]?|(?:[-+*]|[0-9]{1,9}[.)])[ \t]+))+")
 DATED = re.compile(r"## \[([^\]]+)\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 ESCAPE = r"\\[!-/:-@\[-`{-~]"
@@ -26,14 +31,15 @@ LABEL = r"\[((?:\\.|[^\[\]\\])+)\]"
 ANGLE_URL = r"<(?:\\.|[^<>\\\n])*>"
 TITLE = r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))'''
 DEFINITION = re.compile(
-    rf"^ {{0,3}}(?!\[\^){LABEL}:[ \t]*(?:\n[ \t]*)?"
+    rf" {{0,3}}(?!\[\^){LABEL}:[ \t]*(?:\n[ \t]*)?"
     rf"(?P<url>{ANGLE_URL}|(?:\\.|[^\s<>\\])+)"
     rf"(?:(?:[ \t]+|\n[ \t]*)(?P<title>{TITLE}))?[ \t]*$",
     re.MULTILINE,
 )
 LINK_TOKEN = re.compile(rf"{ESCAPE}|\[|\]")
 INLINE_END = re.compile(rf"(?:\s+{TITLE})?\s*\)")
-COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+COMMENT = re.compile(r"(?P<block>^ {0,3})?<!--.*?(?:-->|\Z)", re.DOTALL | re.MULTILINE)
+BLOCK_LITERAL = "\x01"  # Distinguish a code/comment block from inline code in a paragraph.
 # Escapes and angle-bracket link destinations such as <my notes.md> are not HTML.
 NOT_HTML = re.compile(rf"{ESCAPE}|(?<=\]\(|\]:)\s*{ANGLE_URL}")
 # Match where a tag starts, even if it is unclosed or spans lines, as HTML blocks
@@ -42,19 +48,20 @@ NOT_HTML = re.compile(rf"{ESCAPE}|(?<=\]\(|\]:)\s*{ANGLE_URL}")
 RAW_HTML = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?=\s|/?>|\Z)|<[!?]")
 
 
-def blank(text):
+def blank(text, marker="\x00"):
     """Keep offsets and lines intact while hiding a Markdown literal."""
-    return re.sub(r"[^\n]", "\x00", text)
+    return re.sub(r"[^\n]", marker, text)
 
 
 def block_mask(text):
     """Hide code blocks, including those nested inside lists and blockquotes."""
     result = []
+    containers = {}
     fence = None
     list_indents = []
     quote_depth = 0
     after_break = True
-    for line in text.splitlines(keepends=True):
+    for number, line in enumerate(StringIO(text), 1):
         quotes = re.match(r"(?: {0,3}> ?)*", line)
         depth = quotes[0].count(">")
         if depth != quote_depth:
@@ -64,31 +71,38 @@ def block_mask(text):
             quote_depth = depth
         content = line[quotes.end():].expandtabs(4)
         indent = len(content) - len(content.lstrip(" "))
+        in_list = bool(list_indents)
         if content.strip():
             while list_indents and indent < list_indents[-1]:
                 list_indents.pop()
         content = content[list_indents[-1]:] if list_indents else content
-        if fence is None and (item := re.match(r" {0,3}(?:[-+*]|\d{1,9}[.)]) {1,4}(?! )", content)):
-            list_indents.append((list_indents[-1] if list_indents else 0) + item.end())
-            content = content[item.end():]
+        item = None
+        rule = THEMATIC_BREAK.fullmatch(content.rstrip("\n"))
+        if fence is None and not rule:
+            item = re.match(r" {0,3}(?:[-+*]|([0-9]{1,9})[.)]) {1,4}(?! )", content)
+            # Only an ordered list starting at 1 can interrupt a paragraph.
+            if item and item[1] and int(item[1]) != 1 and not (after_break or in_list):
+                item = None
+            if item:
+                list_indents.append((list_indents[-1] if list_indents else 0) + item.end())
+                content = content[item.end():]
         match = FENCE.match(content)
+        if depth or list_indents:
+            containers[number] = ((depth, tuple(list_indents)), bool(item))
         if fence is not None:
-            result.append(blank(line))
+            result.append(blank(line, BLOCK_LITERAL))
             if match and match[1].startswith(fence) and not match[2].strip():
                 fence = None
         elif match and not (match[1][0] == "`" and "`" in match[2]):
             fence = match[1]
-            result.append(blank(line))
+            result.append(blank(line, BLOCK_LITERAL))
         elif after_break and content.startswith("    "):
-            result.append(blank(line))
+            result.append(blank(line, BLOCK_LITERAL))
             continue
-        elif list_indents and HEADING.match(line):
-            # Its source must survive in the notes, but this heading belongs to a list.
-            result.append(line.replace("#", "\x00", 1))
         else:
             result.append(line)
-        after_break = not content.strip()
-    return "".join(result)
+        after_break = not content.strip() or bool(ATX.match(content) or rule or match)
+    return "".join(result), containers
 
 
 def inline_mask(text):
@@ -117,7 +131,8 @@ def inline_mask(text):
                 end = close
         return "".join(pieces) + paragraph[end:]
 
-    blocks = re.split(r"(^ {0,3}#{1,6}[ \t][^\n]*(?:\n|$)|\n[ \t]*\n)", text, flags=re.MULTILINE)
+    blocks = re.split(r"(^ {0,3}(?:#{1,6}[ \t][^\n]*|(?:-+|=+)[ \t]*$)(?:\n|$)|\n[ \t]*\n)",
+                      text, flags=re.MULTILINE)
     return "".join(mask_paragraph(block) for block in blocks)
 
 
@@ -130,10 +145,10 @@ def reject_raw_html(mask):
                          "use Markdown, a code span or a backslash escape")
 
 
-def section(mask, version):
+def section(mask, version, headings):
     if not SEMVER.fullmatch(version):
         raise ValueError(f"invalid SemVer version: {version!r}")
-    headings = HEADING.finditer(mask)
+    headings = iter(headings)
     unreleased = next(headings, None)
     if unreleased is None or unreleased[0] != "## [Unreleased]":
         raise ValueError("expected first heading: ## [Unreleased]")
@@ -170,6 +185,63 @@ def section(mask, version):
         versions.append(dated[1])
         previous_date = released
     return latest.end(), end, versions
+
+
+def reference_definition(mask, start):
+    match = DEFINITION.match(mask, start)
+    if not match or not match[1].strip() or len(match[1]) > 999 or re.search(r"\n[ \t]*\n", match[0]):
+        return None
+    # A malformed destination leaves this line (and adjacent lines) in prose.
+    # Apply the same escape and balanced-parenthesis rules as an inline link.
+    destination = "(" + match["url"] + ")"
+    parsed = inline_url(destination, 0)
+    return match if parsed and parsed[2] == len(destination) else None
+
+
+def changelog_blocks(mask, containers):
+    """Find top-level sections and reference definitions at Markdown block boundaries."""
+    headings = []
+    definitions = []
+    paragraph = None  # None at a block boundary, () in top-level prose.
+    # Keep offsets into the source even for labels or destinations that continue
+    # on another quoted line. Container markers are not part of a reference.
+    lines = StringIO(mask).readlines()
+    reference_mask = "".join(CONTAINER_PREFIX.sub(lambda m: " " * len(m[0]), line)
+                             if number in containers else line
+                             for number, line in enumerate(lines, 1))
+    offset = 0
+    for number, line in enumerate(lines, 1):
+        start = offset
+        offset += len(line)
+        if definitions and start < definitions[-1].end():
+            continue  # Destination or title on a continuation line.
+        line = line.removesuffix("\n")
+        container, new_item = containers.get(number, ((), False))
+        if container:
+            content = CONTAINER_PREFIX.sub("", line).lstrip(" \t")
+            start += len(line) - len(content)
+            line = content
+            if new_item or paragraph != container:
+                paragraph = None
+        if not line.strip(" \t") or not line.strip(BLOCK_LITERAL):
+            paragraph = None
+        elif paragraph == container and (underline := SETEXT.fullmatch(line)):
+            if not container and underline[1].startswith("-"):
+                raise ValueError(f"line {number}: use ## for a level-two Setext heading")
+            paragraph = None
+        elif ATX.match(line) or THEMATIC_BREAK.fullmatch(line):
+            if not container and (heading := HEADING.match(mask, start)):
+                headings.append(heading)
+            paragraph = None
+        elif paragraph is None and (definition := reference_definition(reference_mask, start)):
+            # A reference defined in a quote or list can bind a top-level heading.
+            key = label_key(definition[1])
+            if container and (key == "unreleased" or SEMVER.fullmatch(key)):
+                raise ValueError(f"put version reference [{definition[1]}] in the top-level footer")
+            definitions.append(definition)
+        elif paragraph is None:
+            paragraph = container
+    return headings, definitions
 
 
 def validate_version_links(text, definitions, versions, base):
@@ -353,11 +425,13 @@ def rewrite_body(body, mask, definitions, links):
 def release_notes(changelog: Path, version: str) -> str:
     text = changelog.read_text(encoding="utf-8")
     # Comments stay allowed for license headers and are kept as written.
-    mask = COMMENT.sub(lambda m: blank(m[0]), inline_mask(block_mask(text)))
+    blocks, containers = block_mask(text)
+    mask = COMMENT.sub(lambda m: blank(m[0], BLOCK_LITERAL if m["block"] is not None else "\x00"),
+                       inline_mask(blocks))
     reject_raw_html(mask)
-    start, end, versions = section(mask, version)
+    headings, matches = changelog_blocks(mask, containers)
+    start, end, versions = section(mask, version, headings)
     links = SourceLinks(changelog)
-    matches = list(DEFINITION.finditer(mask))
     validate_version_links(text, matches, versions, links.base)
     definitions = {}
     inside = []

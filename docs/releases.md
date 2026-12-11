@@ -178,10 +178,17 @@ These options and environment variables are the supported interface.
    pending entries, including their category headings, into the next section,
    `## [<version>] - YYYY-MM-DD`. Leave only whitespace between those two
    headings. Use a valid release date and match the proposed tag exactly,
-   including any prerelease and build identifiers.
+   including any prerelease and build identifiers. Use ATX syntax (`##`) for
+   top-level section headings. A dash underline below a paragraph creates a
+   Setext heading and stops validation. To put a horizontal rule after prose,
+   leave a blank line before it.
 
    Keep dated sections newest first and define their links at the end of
-   `CHANGELOG.md`. The CLI checks the links against the candidate repository
+   `CHANGELOG.md`. Leave a blank line between the final paragraph or list
+   and the reference definitions. The definitions can then follow one another
+   on consecutive lines. Keep release labels in this top-level footer because
+   definitions inside lists and blockquotes can also bind links in headings.
+   The CLI checks the links against the candidate repository
    and the sequence of releases in the file, including the proposed tag.
    Unreleased compares that tag to `HEAD`. Each version compares its
    predecessor to its own tag. The oldest version links to its release page.
