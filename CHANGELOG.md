@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Clarify commit signing, how to describe and validate repository changes, and how to write changelog entries with or without an associated issue. (#94)
 - Remove the completed first-release steps from the release policy and condense the community checker guidance. (#86)
 - Lint Markdown with PyMarkdown from the locked Python development tools, so pre-commit no longer downloads Node.js or npm packages. (#85)
 - Stop release notes preparation when a changelog contains raw HTML outside code, instead of rewriting links inside HTML tags. HTML comments remain allowed. (#83)
