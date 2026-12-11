@@ -8,9 +8,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import yaml
+
 from scripts.release_notes import SEMVER, release_notes
 
 
+BASE = "https://github.com/OpenTLV/consumer"
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "release_notes.py"
 
 
@@ -22,8 +25,21 @@ class ReleaseNotesTests(unittest.TestCase):
         self.changelog = self.root / "CHANGELOG.md"
         self.output = self.root / "notes.md"
 
-    def changelog_text(self, body, version="1.2.3"):
-        return f"# Changelog\n\n## [{version}] - 2024-02-29\n\n" + body
+        environment = patch.dict(os.environ, {"GITHUB_REPOSITORY": "OpenTLV/consumer",
+                                              "GITHUB_SERVER_URL": "https://github.com"})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def changelog_text(self, body, version="1.2.3", *, older=None, base=BASE):
+        history = f"## [{version}] - 2024-02-29\n\n{body}"
+        footer = f"[Unreleased]: {base}/compare/v{version}...HEAD\n"
+        if older:
+            history += f"\n## [{older}] - 2024-01-12\n\n- Earlier release.\n"
+            footer += f"[{version}]: {base}/compare/v{older}...v{version}\n"
+            footer += f"[{older}]: {base}/releases/tag/v{older}\n"
+        else:
+            footer += f"[{version}]: {base}/releases/tag/v{version}\n"
+        return f"# Changelog\n\n## [Unreleased]\n\n{history}\n{footer}"
 
     def git(self, *args):
         return subprocess.check_output(
@@ -48,44 +64,71 @@ class ReleaseNotesTests(unittest.TestCase):
             with self.subTest(version=version):
                 self.assertIsNone(SEMVER.fullmatch(version))
 
-    def test_missing_or_mismatched_first_section_and_invalid_dates(self):
-        older = "\n## [1.2.3] - 2024-02-29\n\n- Older.\n"
-        for header in ("", "## [Unreleased]\n", "## [2.0.0] - 2024-03-01\n" + older,
-                       "## [Unreleased]\n## [1.2.3-rc.1] - 2024-01-01\n" + older,
-                       "## [Unreleased]\n## 2.0.0 - 2024-05-01\n" + older,
-                       "## [Unreleased]\n## [1.2.3+build] - 2024-01-01\n",
-                       "## [Unreleased]\n## [1.2.3] - 2025-02-29\n",
-                       "## [Unreleased]\n## [1.2.3] - 2024-2-29\n"):
-            with self.subTest(header=header):
-                self.changelog.write_text(header + "\n- Notes.\n", encoding="utf-8")
-                with self.assertRaisesRegex(
-                        ValueError,
-                        r"expected release heading: ## \[1\.2\.3\] - YYYY-MM-DD"):
+    def test_unreleased_must_be_first_unique_and_empty(self):
+        valid = self.changelog_text("- Notes.\n", older="1.2.2")
+        heading = "## [Unreleased]"
+        for wrong in ("", "## Introduction\n\n" + heading, heading + "\n- Pending.",
+                      heading + "\n### Added", heading + "\n\n" + heading):
+            with self.subTest(wrong=wrong):
+                self.changelog.write_text(valid.replace(heading, wrong), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Unreleased"):
+                    release_notes(self.changelog, "1.2.3")
+        self.changelog.write_text(valid + "\n" + heading, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "duplicate Unreleased"):
+            release_notes(self.changelog, "1.2.3")
+
+    def test_invalid_first_versioned_heading_fails_even_when_later_heading_matches(self):
+        matching = "## [1.2.3] - 2024-02-29\n\n- Matching release.\n"
+        for heading in ("##", "## [2.0.0] - 2024-03-01", "## 1.2.3 - 2024-02-29",
+                        "## [1.2.3-rc.1] - 2024-02-29", "## [1.2.3+build] - 2024-02-29",
+                        "## [1.2.3] - 2025-02-29", "## [1.2.3] - 2024-2-29"):
+            with self.subTest(heading=heading):
+                self.changelog.write_text(f"## [Unreleased]\n\n{heading}\n\n{matching}", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, r"expected release heading: ## \[1\.2\.3\] - YYYY-MM-DD"):
                     release_notes(self.changelog, "1.2.3")
 
-    def test_dated_release_first(self):
-        body = "### Added\n\n- First release candidate.\n"
-        self.changelog.write_text(
-            "# Changelog\n\n## [1.2.3-rc.1] - 2024-02-29\n\n" + body
-            + "\n## [1.2.2] - 2024-01-12\n\n- Earlier release.\n", encoding="utf-8",
-        )
-        self.assertEqual(release_notes(self.changelog, "1.2.3-rc.1"), body)
+    def test_release_history_and_footer(self):
+        body = "### Added\n\n- Released.\n"
+        for version in ("1.2.3", "1.2.3-rc.1", "1.2.3+build.007", "1.2.3-RC.1+Build.007"):
+            for older in (None, "1.2.2"):
+                with self.subTest(version=version, older=older):
+                    self.changelog.write_text(self.changelog_text(body, version, older=older), encoding="utf-8")
+                    self.assertEqual(release_notes(self.changelog, version), body)
 
-    def test_leading_unreleased_always_fails_before_matching_release(self):
-        for unreleased in ("", "- Pending.\n"):
-            with self.subTest(unreleased=unreleased):
-                self.changelog.write_text(
-                    "# Changelog\n\n## [Unreleased]\n\n" + unreleased
-                    + "\n## [1.2.3] - 2024-02-29\n\n- Released.\n",
-                    encoding="utf-8",
-                )
-                with self.assertRaisesRegex(
-                        ValueError,
-                        r"expected release heading: ## \[1\.2\.3\] - YYYY-MM-DD"):
+    def test_incorrect_or_misplaced_version_references(self):
+        valid = self.changelog_text("- Released.\n", older="1.2.2")
+        prefix, footer = valid.split("[Unreleased]:")
+        footer = "[Unreleased]:" + footer
+        for line in footer.splitlines(keepends=True):
+            for bad in (valid.replace(line, ""), valid + line, line + valid.replace(line, ""),
+                        valid.replace(line, line.replace(BASE, "https://github.com/elsewhere/repo"))):
+                with self.subTest(line=line, bad=bad):
+                    self.changelog.write_text(bad, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "reference|link to"):
+                        release_notes(self.changelog, "1.2.3")
+        for bad in (footer.replace("v1.2.3...HEAD", "v1.2.2...HEAD"),
+                    footer.replace("v1.2.2...v1.2.3", "v1.2.3...v1.2.2"),
+                    footer.replace("releases/tag/v1.2.2", "compare/v1.2.2...HEAD"),
+                    footer + "- Content after the footer.\n",
+                    footer + f"[9.9.9]: {BASE}/releases/tag/v9.9.9\n"):
+            with self.subTest(footer=bad):
+                self.changelog.write_text(prefix + bad, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "reference|link to"):
                     release_notes(self.changelog, "1.2.3")
 
-    def test_preserve_markdown_and_collect_only_referenced_definitions(self):
-        header = "## [1.2.3-rc.1+build.007] - 2024-02-29\n\n"
+    def test_invalid_release_history(self):
+        valid = self.changelog_text("- Released.\n", older="1.2.2")
+        for bad in (valid.replace("2024-01-12", "2024-03-01"),
+                    valid.replace("## [1.2.2]", "## [1.2.3]"),
+                    valid.replace("## [1.2.2]", "## [01.2.2]"),
+                    valid.replace("## [1.2.2]", "## [invalid]"),
+                    valid.replace("## [1.2.2]", "## 1.2.2")):
+            with self.subTest(bad=bad):
+                self.changelog.write_text(bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    release_notes(self.changelog, "1.2.3")
+
+    def test_preserve_markdown_and_inline_references(self):
         body = (
             "### Added\n\n- See [guide][  User   Guide ], [spec][], or [faq].\n"
             "- Leave `[code]` and \\[escaped] unchanged.\n\n"
@@ -98,15 +141,16 @@ class ReleaseNotesTests(unittest.TestCase):
             "[faq]: https://example.org/faq\n"
         )
         self.changelog.write_text(
-            "[silly]: https://unused.org\n\n" + header + body
-            + "\n## [1.0.0] - 2024-01-01\n\n- Older.\n\n" + definitions
-            + "[code]: ignored.md\n[escaped]: ignored.md\n",
+            "[silly]: https://unused.org\n\n" + self.changelog_text(body, "1.2.3-rc.1+build.007", older="1.0.0")
+            + definitions + "[code]: ignored.md\n[escaped]: ignored.md\n",
             encoding="utf-8",
         )
         subprocess.run([sys.executable, str(SCRIPT), "--version", "1.2.3-rc.1+build.007",
                         "--changelog", str(self.changelog), "--output", str(self.output)],
                        check=True)
-        self.assertEqual(self.output.read_bytes().decode(), body + "\n" + definitions)
+        self.assertEqual(self.output.read_bytes().decode(), body.replace("[  User   Guide ]", '(https://example.org/guide "Guide")')
+                         .replace("[spec][]", "[spec](<https://example.org/spec> 'The specification')")
+                         .replace("[faq]", "[faq](https://example.org/faq)"))
 
     def test_eof_notes_and_pinned_links_in_consuming_repository(self):
         (self.root / "docs").mkdir()
@@ -129,10 +173,9 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(notes, (
             f'- Read [notes]({blob}/docs/guide%28v2%29.md?choice=1#top "Title") or '
             f'[this]({blob}/docs/history.md#added).\n'
-            "- See [a file][file] or ![map][img].\n"
+            f"- See [a file](<{blob}/old%20notes.md> 'Notes') or ![map]({raw}/img/map.png).\n"
             f"- Open [the readme](<{blob}/README.md>) or [the notes](<{blob}/docs/my%20notes.md>).\n"
-            "- ``[example](keep.me) and ` [other]``\n\n"
-            f"[file]: <{blob}/old%20notes.md> 'Notes'\n[img]: {raw}/img/map.png\n"
+            "- ``[example](keep.me) and ` [other]``\n"
         ))
 
     def test_repeated_labels_and_code_blocks(self):
@@ -153,7 +196,7 @@ class ReleaseNotesTests(unittest.TestCase):
             "- Outer item\n  - Nested item\n    See [link](docs/help.md).\n"
             "    ```\n    [sample](leave.me)\n    ```\n"
         )
-        self.changelog.write_text(self.changelog_text(body), encoding="utf-8")
+        self.changelog.write_text(self.changelog_text(body, base="https://github.com/another/repo"), encoding="utf-8")
         revision = self.commit()
         self.git("remote", "add", "origin", "git@github.com:another/repo.git")
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": ""}):
@@ -168,8 +211,7 @@ class ReleaseNotesTests(unittest.TestCase):
             "Inline `<!--` and ``[relative](example.md)`` remain literal.\n"
         )
         self.changelog.write_text("<!--\nSPDX-License-Identifier: MIT\n-->\n\n"
-                                  + self.changelog_text(examples)
-                                  + "\n## [0.0.1] - 2020-01-01\n\nOld.\n", encoding="utf-8")
+                                  + self.changelog_text(examples, older="0.0.1"), encoding="utf-8")
         self.assertEqual(release_notes(self.changelog, "1.2.3"), examples)
 
     def test_raw_html_fails_closed_anywhere_in_changelog(self):
@@ -202,7 +244,8 @@ class ReleaseNotesTests(unittest.TestCase):
                     release_notes(self.changelog, "1.2.3")
 
     def test_cli_invalid_input_does_not_write_output(self):
-        self.changelog.write_text("# Changelog\n\n## [Unreleased]\n\n- Pending.\n", encoding="utf-8")
+        self.changelog.write_text("# Changelog\n\n## [Unreleased]\n"
+                                  "## [2.0.0] - 2024-02-29\n\n- Wrong version.\n", encoding="utf-8")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--version", "1.0.0", "--changelog",
              str(self.changelog), "--output", str(self.output)], capture_output=True, text=True,
@@ -211,3 +254,52 @@ class ReleaseNotesTests(unittest.TestCase):
         # Downstream release rehearsals assert this text.
         self.assertIn("expected release heading: ## [1.0.0] - YYYY-MM-DD", result.stderr)
         self.assertFalse(self.output.exists())
+
+    @unittest.skipUnless(os.name == "posix", "release workflow runs on Ubuntu")
+    def test_workflow_commands_stop_before_tag_creation(self):
+        workflow = SCRIPT.parents[1] / ".github/workflows/release.yml"
+        jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts/release_notes.py").write_bytes(SCRIPT.read_bytes())
+        valid = self.changelog_text("- Release notes.\n")
+        for job in ("prepare", "publish"):
+            gate, = (s for s in jobs[job]["steps"] if "scripts/release_notes.py" in s.get("run", ""))
+            # A local lightweight tag records whether the next step was reached.
+            command = gate["run"] + '\ngit tag "v$VERSION"'
+            for candidate in (valid.replace("...HEAD", "...wrong"), valid):
+                with self.subTest(job=job, valid=candidate == valid):
+                    self.changelog.write_text(candidate, encoding="utf-8")
+                    env = dict(os.environ, GITHUB_SHA=self.commit(), VERSION="1.2.3", RUNNER_TEMP=str(self.root))
+                    result = subprocess.run(["bash", "-ec", command], cwd=self.root, env=env,
+                                            capture_output=True, text=True)
+                    if candidate == valid:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(self.git("rev-parse", "v1.2.3"), env["GITHUB_SHA"])
+                        self.git("tag", "-d", "v1.2.3")
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("...HEAD", result.stderr)
+                        self.assertEqual(self.git("tag", "--list"), "")
+
+    def test_release_workflow_gates_full_ci_and_tag_creation(self):
+        workflow = SCRIPT.parents[1] / ".github/workflows/release.yml"
+        jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
+        self.assertEqual(jobs["full-ci"]["needs"], "prepare")
+        self.assertEqual(jobs["publish"]["needs"], "full-ci")
+        for job in ("prepare", "publish"):
+            with self.subTest(job=job):
+                steps = jobs[job]["steps"]
+                checkout, = (s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+                gate, = (s for s in steps if "scripts/release_notes.py" in s.get("run", ""))
+                self.assertLess(steps.index(checkout), steps.index(gate))
+                self.assertEqual(checkout["with"]["ref"], "${{ github.sha }}")
+                self.assertEqual(gate["env"]["VERSION"], "${{ inputs.version }}")
+                self.assertNotIn("if", gate)
+                self.assertFalse(gate.get("continue-on-error"))
+                self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', gate["run"])
+                self.assertIn('scripts/release_notes.py --changelog CHANGELOG.md --version "$VERSION"',
+                              gate["run"])
+                if job == "publish":
+                    sign, = (s for s in steps if "scripts.publish_release" in s.get("run", ""))
+                    self.assertLess(steps.index(gate), steps.index(sign))
+                    self.assertNotIn("if", sign)

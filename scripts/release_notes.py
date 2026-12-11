@@ -18,7 +18,8 @@ SEMVER = re.compile(
     rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )
-HEADING = re.compile(r"^ {0,3}##[ \t]+([^\n]+?)[ \t]*$", re.MULTILINE)
+HEADING = re.compile(r"^ {0,3}##(?:[ \t]+(.*?))?[ \t]*$", re.MULTILINE)
+DATED = re.compile(r"## \[([^\]]+)\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 ESCAPE = r"\\[!-/:-@\[-`{-~]"
 LABEL = r"\[((?:\\.|[^\[\]\\])+)\]"
@@ -27,7 +28,7 @@ TITLE = r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))'''
 DEFINITION = re.compile(
     rf"^ {{0,3}}(?!\[\^){LABEL}:[ \t]*(?:\n[ \t]*)?"
     rf"(?P<url>{ANGLE_URL}|(?:\\.|[^\s<>\\])+)"
-    rf"(?:(?:[ \t]+|\n[ \t]*){TITLE})?[ \t]*$",
+    rf"(?:(?:[ \t]+|\n[ \t]*)(?P<title>{TITLE}))?[ \t]*$",
     re.MULTILINE,
 )
 LINK_TOKEN = re.compile(rf"{ESCAPE}|\[|\]")
@@ -133,30 +134,81 @@ def section(mask, version):
     if not SEMVER.fullmatch(version):
         raise ValueError(f"invalid SemVer version: {version!r}")
     headings = HEADING.finditer(mask)
+    unreleased = next(headings, None)
+    if unreleased is None or unreleased[0] != "## [Unreleased]":
+        raise ValueError("expected first heading: ## [Unreleased]")
     latest = next(headings, None)
-    expected = f"## [{version}] - YYYY-MM-DD"
+    expected = f"expected release heading: ## [{version}] - YYYY-MM-DD"
     if latest is None:
-        raise ValueError(f"expected release heading: {expected}; no level-two heading found")
-    found = f"## {latest[1]}"
-    if latest[1] == "[Unreleased]":
-        raise ValueError(f"expected release heading: {expected}; found {found}")
-    dated = re.fullmatch(r"\[([^\]]+)\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})", latest[1])
-    if not dated:
-        raise ValueError(f"expected release heading: {expected}; found {found}")
-    if dated[1] != version:
-        raise ValueError(f"expected release heading: {expected}; found {found}")
+        raise ValueError(expected)
+    if mask[unreleased.end():latest.start()].strip():
+        raise ValueError("Unreleased must be empty on a release candidate")
+    dated = DATED.fullmatch(latest[0])
+    if not dated or dated[1] != version:
+        raise ValueError(f"{expected}; found {latest[0]}")
     try:
-        date.fromisoformat(dated[2])
+        previous_date = date.fromisoformat(dated[2])
     except ValueError:
-        raise ValueError(
-            f"expected release heading: {expected}; found {found} with an invalid date"
-        ) from None
+        raise ValueError(f"{expected}; found invalid date {dated[2]}") from None
+
+    versions = [version]
+    end = len(mask)
     for heading in headings:
-        if heading[1] == "[Unreleased]":
-            raise ValueError("Unreleased must precede dated releases")
-        if re.match(rf"\[(?:{SEMVER.pattern})\](?: |$)", heading[1]):
-            return latest.end(), heading.start()
-    return latest.end(), len(mask)
+        title = heading[1] or ""
+        if title.casefold() == "[unreleased]":
+            raise ValueError("duplicate Unreleased heading")
+        if not re.match(r"\[?v?[0-9]+\.[0-9]+|\[[^\]]+\] - ", title):
+            continue  # An ordinary Markdown subheading in the notes.
+        dated = DATED.fullmatch(heading[0])
+        if not dated or not SEMVER.fullmatch(dated[1]):
+            raise ValueError(f"invalid version heading: {heading[0]}")
+        released = date.fromisoformat(dated[2])
+        if released > previous_date:
+            raise ValueError(f"release dates must be newest first: {heading[0]}")
+        if len(versions) == 1:
+            end = heading.start()
+        versions.append(dated[1])
+        previous_date = released
+    return latest.end(), end, versions
+
+
+def validate_version_links(text, definitions, versions, base):
+    expected = {"unreleased": f"{base}/compare/v{versions[0]}...HEAD"}
+    older = None
+    for version in reversed(versions):
+        key = label_key(version)
+        if key in expected:
+            raise ValueError(f"duplicate version heading or ambiguous Markdown label: [{version}]")
+        expected[key] = (f"{base}/compare/v{older}...v{version}" if older
+                         else f"{base}/releases/tag/v{version}")
+        older = version
+
+    # Only definitions and whitespace may follow a version reference.
+    footer = len(text)
+    for definition in reversed(definitions):
+        if text[definition.end():footer].strip():
+            break
+        footer = definition.start()
+    seen = set()
+    for definition in definitions:
+        key = label_key(definition[1])
+        if key not in expected:
+            if SEMVER.fullmatch(key):
+                raise ValueError(f"reference has no version heading: [{key}]")
+            continue
+        if key in seen:
+            raise ValueError(f"duplicate reference: [{key}]")
+        if definition.start() < footer:
+            raise ValueError(f"reference [{key}] must be at the end of the changelog")
+        url = definition["url"]
+        if url.startswith("<"):
+            url = url[1:-1]
+        if url != expected[key]:
+            raise ValueError(f"expected [{definition[1]}] to link to {expected[key]}")
+        seen.add(key)
+    for key in expected:
+        if key not in seen:
+            raise ValueError(f"missing changelog reference: [{key}]")
 
 
 class SourceLinks:
@@ -173,20 +225,22 @@ class SourceLinks:
         return result.stdout.strip()
 
     @cached_property
-    def source(self):
+    def base(self):
         repository = os.environ.get("GITHUB_REPOSITORY")
         if repository:
             server = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
-            base = f"{server}/{repository}"
-        else:
-            remote = self.git("remote", "get-url", "origin").removesuffix(".git")
-            match = re.fullmatch(r"(?:https://|git@|ssh://git@)([\w.-]+)[:/]([\w.-]+/[\w.-]+)", remote)
-            if not match:
-                raise ValueError("cannot resolve relative links: set GITHUB_REPOSITORY and GITHUB_SERVER_URL")
-            base = f"https://{match[1]}/{match[2]}"
+            return f"{server}/{repository}"
+        remote = self.git("remote", "get-url", "origin").removesuffix(".git")
+        match = re.fullmatch(r"(?:https://|git@|ssh://git@)([\w.-]+)[:/]([\w.-]+/[\w.-]+)", remote)
+        if not match:
+            raise ValueError("cannot identify repository: set GITHUB_REPOSITORY and GITHUB_SERVER_URL")
+        return f"https://{match[1]}/{match[2]}"
+
+    @cached_property
+    def source(self):
         revision = self.git("rev-parse", "--verify", "HEAD^{commit}")
         path = self.git("rev-parse", "--show-prefix") + self.changelog.name
-        return base, revision, path
+        return self.base, revision, path
 
     def resolve(self, target, image=False):
         destination = html.unescape(re.sub(ESCAPE, lambda m: m[0][1], target))
@@ -252,7 +306,6 @@ def replace_spans(text, edits):
 
 
 def rewrite_body(body, mask, definitions, links):
-    used = {}
     edits = []
     stack = []
     skip = 0
@@ -275,6 +328,7 @@ def rewrite_body(body, mask, definitions, links):
                 right -= 1
             edits.append((left, right, links.resolve(body[left:right], image)))
             continue
+        skip = after
         label = body[opener + 1:token.start()]
         explicit = re.compile(LABEL).match(mask, after)
         if explicit and label_key(explicit[1]) in definitions:
@@ -284,8 +338,16 @@ def rewrite_body(body, mask, definitions, links):
             skip = after + 2
         key = label_key(label)
         if key in definitions:
-            used[key] = image or used.get(key, False)
-    return replace_spans(body, edits), used
+            definition = definitions[key]
+            url = definition["url"]
+            if url.startswith("<"):
+                url = "<" + links.resolve(url[1:-1], image) + ">"
+            else:
+                url = links.resolve(url, image)
+            title = definition["title"]
+            target = f"{url} {title}" if title else url
+            edits.append((after, skip, f"({target})"))
+    return replace_spans(body, edits)
 
 
 def release_notes(changelog: Path, version: str) -> str:
@@ -293,33 +355,26 @@ def release_notes(changelog: Path, version: str) -> str:
     # Comments stay allowed for license headers and are kept as written.
     mask = COMMENT.sub(lambda m: blank(m[0]), inline_mask(block_mask(text)))
     reject_raw_html(mask)
-    start, end = section(mask, version)
+    start, end, versions = section(mask, version)
+    links = SourceLinks(changelog)
+    matches = list(DEFINITION.finditer(mask))
+    validate_version_links(text, matches, versions, links.base)
     definitions = {}
     inside = []
-    for definition in DEFINITION.finditer(mask):
+    for definition in matches:
         key = label_key(definition[1])
-        definitions.setdefault(key, definition)
+        # Read the original Markdown, including literal text hidden in the mask.
+        url = text[slice(*definition.span("url"))]
+        title = text[slice(*definition.span("title"))]
+        definitions.setdefault(key, {"url": url, "title": title})
         if start <= definition.start() < end:
             inside.append((definition.start() - start, definition.end() - start, ""))
     body = replace_spans(text[start:end], inside)
     body_mask = replace_spans(mask[start:end], inside)
-    links = SourceLinks(changelog)
-    body, used = rewrite_body(body, body_mask, definitions, links)
+    body = rewrite_body(body, body_mask, definitions, links)
     body = body.strip("\n")
     if not body.strip():
         raise ValueError(f"release {version} has no notes")
-    required = []
-    for key, definition in definitions.items():
-        if key not in used:
-            continue
-        left, right = definition.span("url")
-        if text[left] == "<":
-            left += 1
-            right -= 1
-        required.append(text[definition.start():left] + links.resolve(text[left:right], used[key])
-                        + text[right:definition.end()])
-    if required:
-        body += "\n\n" + "\n".join(required)
     return body + "\n"
 
 
