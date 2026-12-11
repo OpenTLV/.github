@@ -174,17 +174,39 @@ These options and environment variables are the supported interface.
 2. **Prepare the release notes.** Invoke the shared CLI directly with Python.
    Pass `--changelog` pointing to the candidate's root `CHANGELOG.md`,
    `--version` with the full input (without a leading `v`), and
-   `--output release-notes.md`. The changelog may start its version sections
-   with `## [Unreleased]` for pending changes. Require the first dated
-   section to be `## [<version>] - YYYY-MM-DD` with a valid date
-   and an exact version match, including any prerelease and build identifiers.
-   Stop on a missing or mismatched section. Extract only that section's body,
-   ending before the next version heading or at EOF. Preserve Markdown headings, lists, links,
-   and code blocks. Include the definitions for references used in that body,
-   even when they appear elsewhere in the changelog. Resolve relative link
-   destinations against the pinned revision so they work on the Release page.
-   Reject raw HTML anywhere in the changelog outside code; HTML comments,
-   such as license headers, remain allowed.
+   `--output release-notes.md`. Keep `## [Unreleased]` first. Move all
+   pending entries, including their category headings, into the next section,
+   `## [<version>] - YYYY-MM-DD`. Leave only whitespace between those two
+   headings. Use a valid release date and match the proposed tag exactly,
+   including any prerelease and build identifiers. Use ATX syntax (`##`) for
+   top-level section headings. A dash underline below a paragraph creates a
+   Setext heading and stops validation. To put a horizontal rule after prose,
+   leave a blank line before it.
+
+   Keep dated sections newest first and define their links at the end of
+   `CHANGELOG.md`. Leave a blank line between the final paragraph or list
+   and the reference definitions. The definitions can then follow one another
+   on consecutive lines. Keep release labels in this top-level footer because
+   definitions inside lists and blockquotes can also bind links in headings.
+   The CLI checks the links against the candidate repository
+   and the sequence of releases in the file, including the proposed tag.
+   Unreleased compares that tag to `HEAD`. Each version compares its
+   predecessor to its own tag. The oldest version links to its release page.
+   See the [complete changelog example](../CONTRIBUTING.md#changelogs).
+   Validation works before tag creation and in a shallow checkout.
+
+   The Release body contains only the matching section. The CLI preserves
+   Markdown and code blocks, expands reference links and images inline, and
+   resolves relative links against the candidate SHA. The definition lines
+   stay in the changelog. The CLI rejects raw HTML outside code and accepts
+   HTML comments such as license headers.
+
+   **Consumer rollout.** Update release rehearsal fixtures and the full-SHA
+   pin for OpenTLV/.github together in each consumer. Exercise a first release
+   and a subsequent release with their reference definitions. Use the same
+   tools pin and candidate SHA before Full CI or Full integration and again
+   before signing and creating the tag. Each consumer adopts the contract
+   when it updates its pin.
 3. **Require Full CI for this commit.** Before creating any new tag, run the
    repository's Full CI for the pinned SHA and require every designated job
    to finish successfully. If CI runs separately, verify the repository,
@@ -346,11 +368,11 @@ an authorized disposable remote.
 
 | Exercise | Expected evidence |
 | --- | --- |
-| Put a dated `0.1.0-rc.1` section with a relative link and a reference definition on `main`. Dispatch that version. | Both Full CI jobs succeed for the dispatch SHA. The annotated tag verifies against the test key and points directly to the candidate. The published Release is a prerelease, has the configured title and matches the extracted notes, including working links. |
-| Add a dated `0.1.0` section above the prerelease; dispatch the stable version. | Both jobs pass again on the new SHA. The verified tag is `v0.1.0` and the Release has `prerelease: false`. |
+| Put an empty Unreleased section above a dated `0.1.0-rc.1` section with a relative link and the first-release footer on `main`. Dispatch that version. | Both Full CI jobs succeed for the dispatch SHA. The annotated tag verifies against the test key and points directly to the candidate. The published Release is a prerelease, has the configured title and matches the extracted notes, including working links. |
+| Add a dated `0.1.0` section between Unreleased and the prerelease, update the footer, and dispatch the stable version. | Both jobs pass again on the new SHA. The verified tag is `v0.1.0` and the Release has `prerelease: false`. |
 | Hold a candidate at the disposable `release` environment (for example, enable a required reviewer). Merge a harmless workflow-file edit to `main`, then approve the waiting publication. | The App can create the signed tag on the original dispatch SHA. The tag and notes still match the candidate. |
 | Re-run a successful release. For the interrupted case, use the test App and approved test key to seed a correctly signed tag on a fresh candidate without creating a Release. Dispatch the corresponding version. | Both paths succeed with the original tag object ID. The tag-only case publishes the expected Release body and flags. |
-| Dispatch from another branch, with a mismatched or missing dated section, and with a deliberately failing Full CI check, each using an unused version. | Publication never runs. Each candidate's tag and Release remain absent. |
+| Dispatch from another branch, with pending Unreleased entries, with a mismatched dated section or incorrect comparison link, and with a deliberately failing Full CI check, each using an unused version. | Publication never runs. Each candidate's tag and Release remain absent. |
 | Prepare another candidate whose tag already exists at a different commit or with an unapproved signer, using the test App in the disposable setup. | Publication fails and the original tag object ID remains unchanged. |
 | As an ordinary writer, try creating an unused `v*` tag and a nonrelease tag such as `qa/nested`. | Only the nonrelease tag can be created. The successful release run establishes that the App can create `v*` tags. |
 | As the ordinary writer and the test release App, attempt a forced update to a different object and a deletion of both a release tag and `qa/nested`. | Rule insights show server-side rejections for all eight operations. The original remote object IDs still match. |

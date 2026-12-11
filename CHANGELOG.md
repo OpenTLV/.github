@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Require an empty leading `Unreleased` section, a dated section matching the release tag, and links for every version before publishing notes from the matching section. (#92)
 - Check Markdown links whose label wraps onto the next line of the same paragraph. (#82)
 
 ### Added
@@ -105,3 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Simplify contribution and validation guidance, consolidate tooling update rules, and clarify tracked and untracked file coverage. (#26)
 - Separate inherited contribution rules from community-repository development instructions and remove obsolete bootstrap guidance. (#20)
 - Changelog uses standard change categories; verification evidence and outstanding checks remain in the adoption guide. (#3)
+
+[Unreleased]: https://github.com/OpenTLV/.github/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/OpenTLV/.github/compare/v0.1.0-rc.1...v0.1.0
+[0.1.0-rc.1]: https://github.com/OpenTLV/.github/releases/tag/v0.1.0-rc.1

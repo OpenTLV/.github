@@ -163,8 +163,8 @@ Each OpenTLV repository keeps a root `CHANGELOG.md` following
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
-- When there are pending changes, use `## [Unreleased]` as the first version
-  section. Add notable changes there as work lands, grouped under
+- Keep `## [Unreleased]` as the first level-two heading on development and
+  release commits. Add notable changes there as work lands, grouped under
   `Added`, `Changed`, `Deprecated`, `Removed`,
   `Fixed`, or `Security` where applicable; omit empty categories.
 - Keep released versions in reverse chronological order
@@ -181,20 +181,17 @@ Each OpenTLV repository keeps a root `CHANGELOG.md` following
 - End each entry with its issue reference in parentheses, such as `(#17)`.
   Do not wrap the reference in backticks or a Markdown link. For an issue in
   another repository, use `(owner/repo#17)`.
-- At release time, move the relevant Unreleased entries into a section named
-  `## [<version>] - YYYY-MM-DD`, using the actual version and ISO 8601 release
-  date. If all entries have moved, the empty Unreleased section and its link
-  definition may be omitted until the next pending change. Do not invent
-  releases for policy updates.
-- Use the `v` prefix in Git release tags, for example `v1.0.0`, but omit it
-  from changelog version headings: `## [1.0.0] - YYYY-MM-DD`.
-- Link version headings to tags or comparisons where applicable. When the
-  Unreleased section is present, its comparison starts at the latest release
-  tag, if one exists.
+- For a release candidate, keep Unreleased empty and put the changes being
+  released under the next heading, `## [<version>] - YYYY-MM-DD`. Use the
+  actual release date and the full version, including any prerelease or build
+  metadata. Reserve dated sections for actual releases. Prefix the Git tag with `v` and omit that prefix from the heading.
+- Define heading links once at the end of the changelog. Link the first
+  release to its GitHub Release page. For each later release, compare the
+  preceding tag to that release's tag. Compare the latest tag to `HEAD` for
+  Unreleased. Include the proposed tag when preparing a release candidate.
 
-Every OpenTLV `CHANGELOG.md` must start with the introduction shown below,
-including both links. In `OpenTLV/.github`, do not add Markdown links to release
-sections. The versions, dates, and changes below are examples.
+Every OpenTLV `CHANGELOG.md` starts with the introduction below, including
+both links. This example prepares the second release of `OWNER/REPO`.
 
 ```markdown
 # Changelog
@@ -205,16 +202,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-
-### Added
-
-- Newest added feature.
-- Previously documented feature.
-
-### Fixed
-
-- Newest bug fix.
-- Previously documented bug fix.
 
 ## [0.9.0] - 2026-11-16
 
@@ -227,12 +214,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Initial configuration support.
-```
 
-For example, in a repository with tags `v0.8.0` and `v0.9.0`, define
-`[Unreleased]` as `https://github.com/OWNER/REPO/compare/v0.9.0...HEAD` and
-`[0.9.0]` as `https://github.com/OWNER/REPO/compare/v0.8.0...v0.9.0`, replacing
-`OWNER/REPO` and tag names with the destination repository's actual values.
+[Unreleased]: https://github.com/OWNER/REPO/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/OWNER/REPO/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/OWNER/REPO/releases/tag/v0.8.0
+```
 
 For release candidates, stable promotion, and publication, follow the
 [OpenTLV release policy](https://github.com/OpenTLV/.github/blob/main/docs/releases.md).
