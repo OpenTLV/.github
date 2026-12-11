@@ -17,6 +17,11 @@ Explain the motivation, resulting behavior, validation, and limitations in the
 pull request. Maintainers review changes before merging; no response time or
 release schedule is guaranteed.
 
+In documentation, commit messages, issues, pull requests, and release notes,
+describe the affected repository's current implementation or proposed change.
+Explain why the approach fits the problem and how you verified it or plan to
+verify it. Preserve required attribution, copyright notices, and license terms.
+
 ## Choosing an issue form
 
 | Form | Use it for |
@@ -72,6 +77,9 @@ Choose the prefix that describes the main purpose of the change, for example
 need to be renamed; use this convention for new branches.
 
 ## Commit messages
+
+Sign each commit you submit for merge to `main` so GitHub can verify its
+signature. See the [main branch controls](https://github.com/OpenTLV/.github/blob/main/docs/governance.md#main-branch-controls).
 
 Write a concise English commit message describing the change. When the commit
 relates to an issue, include its number in parentheses at the end of the subject,
@@ -178,9 +186,10 @@ Each OpenTLV repository keeps a root `CHANGELOG.md` following
   or rewriting of historical release notes.
 - Write clear, user-facing descriptions of notable changes. Curate the notes;
   do not generate a changelog by dumping Git commit logs.
-- End each entry with its issue reference in parentheses, such as `(#17)`.
-  Do not wrap the reference in backticks or a Markdown link. For an issue in
-  another repository, use `(owner/repo#17)`.
+- Write each entry as a single Markdown bullet on one physical line. Omit the
+  issue reference when no issue applies. Otherwise, end the entry with
+  `(#123)` for an issue in the same repository or `(owner/repo#123)` for an
+  issue in another repository. Write the reference as plain text.
 - For a release candidate, keep Unreleased empty and put the changes being
   released under the next heading, `## [<version>] - YYYY-MM-DD`. Use the
   actual release date and the full version, including any prerelease or build
@@ -207,7 +216,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Improve configuration diagnostics.
+- Identify the invalid setting in configuration errors. (#123)
+- Accept the configuration file produced by the companion CLI. (owner/cli#45)
 
 ## [0.8.0] - 2026-10-01
 
