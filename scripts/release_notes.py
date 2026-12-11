@@ -134,16 +134,23 @@ def section(mask, version):
         raise ValueError(f"invalid SemVer version: {version!r}")
     headings = HEADING.finditer(mask)
     latest = next(headings, None)
-    if latest and latest[1] == "[Unreleased]":
-        latest = next(headings, None)
-    if not latest:
-        raise ValueError(f"expected a dated release heading for {version}")
+    expected = f"## [{version}] - YYYY-MM-DD"
+    if latest is None:
+        raise ValueError(f"expected release heading: {expected}; no level-two heading found")
+    found = f"## {latest[1]}"
+    if latest[1] == "[Unreleased]":
+        raise ValueError(f"expected release heading: {expected}; found {found}")
     dated = re.fullmatch(r"\[([^\]]+)\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})", latest[1])
     if not dated:
-        raise ValueError(f"expected a dated release heading for {version}")
+        raise ValueError(f"expected release heading: {expected}; found {found}")
     if dated[1] != version:
-        raise ValueError(f"first changelog release is {dated[1]!r}, expected {version!r}")
-    date.fromisoformat(dated[2])
+        raise ValueError(f"expected release heading: {expected}; found {found}")
+    try:
+        date.fromisoformat(dated[2])
+    except ValueError:
+        raise ValueError(
+            f"expected release heading: {expected}; found {found} with an invalid date"
+        ) from None
     for heading in headings:
         if heading[1] == "[Unreleased]":
             raise ValueError("Unreleased must precede dated releases")

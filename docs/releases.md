@@ -174,17 +174,27 @@ These options and environment variables are the supported interface.
 2. **Prepare the release notes.** Invoke the shared CLI directly with Python.
    Pass `--changelog` pointing to the candidate's root `CHANGELOG.md`,
    `--version` with the full input (without a leading `v`), and
-   `--output release-notes.md`. The changelog may start its version sections
-   with `## [Unreleased]` for pending changes. Require the first dated
-   section to be `## [<version>] - YYYY-MM-DD` with a valid date
-   and an exact version match, including any prerelease and build identifiers.
-   Stop on a missing or mismatched section. Extract only that section's body,
+   `--output release-notes.md`. The first level-two section must be exactly
+   `## [<version>] - YYYY-MM-DD`, with a valid date and an exact full-SemVer
+   match to the proposed `v<version>` tag, including any prerelease and build
+   identifiers. A leading `## [Unreleased]` is not allowed in the candidate:
+   pending development entries must move below the first dated release section.
+   Stop on a missing, mismatched, malformed, or invalid-date first section.
+   Extract only that section's body,
    ending before the next version heading or at EOF. Preserve Markdown headings, lists, links,
    and code blocks. Include the definitions for references used in that body,
    even when they appear elsewhere in the changelog. Resolve relative link
    destinations against the pinned revision so they work on the Release page.
    Reject raw HTML anywhere in the changelog outside code; HTML comments,
    such as license headers, remain allowed.
+
+   **Rollout:** update each consuming repository's full-SHA pin for
+   OpenTLV/.github when this contract is adopted. Run the changelog check
+   before Full CI or Full integration, and run it again from the tested
+   candidate commit immediately before tag signing and Release publication.
+   Keep both checks pinned to the same reviewed release-tools commit. Until
+   consumers adopt the new pin, their existing release workflows retain their
+   previous behavior.
 3. **Require Full CI for this commit.** Before creating any new tag, run the
    repository's Full CI for the pinned SHA and require every designated job
    to finish successfully. If CI runs separately, verify the repository,

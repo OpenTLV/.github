@@ -23,7 +23,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.output = self.root / "notes.md"
 
     def changelog_text(self, body, version="1.2.3"):
-        return f"# Changelog\n\n## [Unreleased]\n\n## [{version}] - 2024-02-29\n\n" + body
+        return f"# Changelog\n\n## [{version}] - 2024-02-29\n\n" + body
 
     def git(self, *args):
         return subprocess.check_output(
@@ -51,7 +51,6 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_missing_or_mismatched_first_section_and_invalid_dates(self):
         older = "\n## [1.2.3] - 2024-02-29\n\n- Older.\n"
         for header in ("", "## [Unreleased]\n", "## [2.0.0] - 2024-03-01\n" + older,
-                       "## [1.2.3] - 2024-02-29\n\n- Released.\n\n## [Unreleased]\n",
                        "## [Unreleased]\n## [1.2.3-rc.1] - 2024-01-01\n" + older,
                        "## [Unreleased]\n## 2.0.0 - 2024-05-01\n" + older,
                        "## [Unreleased]\n## [1.2.3+build] - 2024-01-01\n",
@@ -59,7 +58,9 @@ class ReleaseNotesTests(unittest.TestCase):
                        "## [Unreleased]\n## [1.2.3] - 2024-2-29\n"):
             with self.subTest(header=header):
                 self.changelog.write_text(header + "\n- Notes.\n", encoding="utf-8")
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(
+                        ValueError,
+                        r"expected release heading: ## \[1\.2\.3\] - YYYY-MM-DD"):
                     release_notes(self.changelog, "1.2.3")
 
     def test_dated_release_first(self):
@@ -69,6 +70,19 @@ class ReleaseNotesTests(unittest.TestCase):
             + "\n## [1.2.2] - 2024-01-12\n\n- Earlier release.\n", encoding="utf-8",
         )
         self.assertEqual(release_notes(self.changelog, "1.2.3-rc.1"), body)
+
+    def test_leading_unreleased_always_fails_before_matching_release(self):
+        for unreleased in ("", "- Pending.\n"):
+            with self.subTest(unreleased=unreleased):
+                self.changelog.write_text(
+                    "# Changelog\n\n## [Unreleased]\n\n" + unreleased
+                    + "\n## [1.2.3] - 2024-02-29\n\n- Released.\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(
+                        ValueError,
+                        r"expected release heading: ## \[1\.2\.3\] - YYYY-MM-DD"):
+                    release_notes(self.changelog, "1.2.3")
 
     def test_preserve_markdown_and_collect_only_referenced_definitions(self):
         header = "## [1.2.3-rc.1+build.007] - 2024-02-29\n\n"
@@ -84,7 +98,7 @@ class ReleaseNotesTests(unittest.TestCase):
             "[faq]: https://example.org/faq\n"
         )
         self.changelog.write_text(
-            "[silly]: https://unused.org\n\n## [Unreleased]\n\n" + header + body
+            "[silly]: https://unused.org\n\n" + header + body
             + "\n## [1.0.0] - 2024-01-01\n\n- Older.\n\n" + definitions
             + "[code]: ignored.md\n[escaped]: ignored.md\n",
             encoding="utf-8",
@@ -195,5 +209,5 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         # Downstream release rehearsals assert this text.
-        self.assertIn("expected a dated release heading", result.stderr)
+        self.assertIn("expected release heading: ## [1.0.0] - YYYY-MM-DD", result.stderr)
         self.assertFalse(self.output.exists())

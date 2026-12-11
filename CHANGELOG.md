@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Require a release candidate's first dated changelog section to match the proposed tag exactly, and reject leading `Unreleased` sections. (#92)
 - Check Markdown links whose label wraps onto the next line of the same paragraph. (#82)
 
 ### Added
