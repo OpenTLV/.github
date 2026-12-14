@@ -5,7 +5,7 @@
   "bypass_actors": [
     {
       "actor_type": "Integration",
-      "actor_id": "REPLACE_WITH_NUMERIC_APP_ID",
+      "actor_id": 5832221,
       "bypass_mode": "always"
     }
   ],

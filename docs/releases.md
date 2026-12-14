@@ -304,33 +304,42 @@ rules within one ruleset, so keep creation and immutability in separate rulesets
 | Include all tags, with no exclusions | Restrict updates and restrict deletions | Empty, including for administrators and the release identity |
 | Include tag pattern `v*`, with no exclusions | Restrict creations | Only the installed release App, with **Always allow** bypass |
 
-The [immutable tags ruleset](../.github/rulesets/immutable-tags.json) is ready
-to apply. Render the [release tag creation template](../.github/rulesets/create-release-tags.template.json)
-with the installed App's numeric **App ID** from its registration. Set `REPO`
-to the repository whose settings you are reviewing. From the checkout root,
-prepare the payload and inspect existing rulesets, including inherited ones.
+The [immutable tags ruleset](../.github/rulesets/immutable-tags.json) and the
+[release tag creation ruleset](../.github/rulesets/create-release-tags.json)
+are ready to import into an OpenTLV repository that has the organization
+release App installed.
+The creation ruleset names that App, `opentlv-release`, by its numeric App ID
+`5832221` as an `Integration` bypass actor. The App ID is a public
+identifier, not a credential. These files are specific to OpenTLV. Another
+App needs its own App ID in the creation ruleset, as in a
+[disposable repository](#test-in-a-disposable-repository).
+
+Work from the root of an OpenTLV/.github checkout at a reviewed commit. Set
+`REPO` to the repository whose settings you are reviewing, and inspect its
+existing rulesets, including inherited ones.
 
 ```sh
 set -e
 endpoint="repos/${REPO:?Set OWNER/REPOSITORY}/rulesets"
-mkdir -p .cache
-jq -e --arg id "${APP_ID:?Set numeric App ID}" \
-  '($id | select(test("^[1-9][0-9]*$")) | tonumber) as $app | .bypass_actors[0].actor_id = $app' \
-  .github/rulesets/create-release-tags.template.json > .cache/create-release-tags.json
 gh api --paginate "$endpoint?includes_parents=true&per_page=100" --jq '.[] | [.id,.source,.target,.name] | @tsv'
 ```
 
 Follow the [repository governance baseline](governance.md) for settings changes.
-For each missing ruleset, review the destination and payload, run its creation
-command once, and record the returned ID. For existing rulesets use their IDs.
+For each missing ruleset, review the destination and file, create it once,
+and record the returned ID. For existing rulesets use their IDs. To create
+one in the browser, open **Settings → Rules → Rulesets**, choose
+**New ruleset → Import a ruleset** and select the file. Review the imported
+target, rules and bypass list, then select **Create**.
+[Importing a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository#importing-a-ruleset).
+Alternatively, create it with the API:
 
 ```sh
 gh api --method POST "$endpoint" --input .github/rulesets/immutable-tags.json --jq .id
-gh api --method POST "$endpoint" --input .cache/create-release-tags.json --jq .id
+gh api --method POST "$endpoint" --input .github/rulesets/create-release-tags.json --jq .id
 ```
 
 Read each effective ruleset with an account that can inspect bypass actors.
-Compare the returned fields to the reviewed payloads. An omitted
+Compare the returned fields to the reviewed files. An omitted
 `bypass_actors` field leaves that part unverified.
 [GitHub rulesets API](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset).
 
@@ -360,8 +369,18 @@ an authorized disposable remote.
 
 2. Repeat [publisher setup](#set-up-the-opentlvgithub-publisher) there with
    a separate test App, signing key and `release` environment. Install this App
-   only on the disposable repository. Use its own App ID in the creation
-   ruleset and verify both active tag rules.
+   only on the disposable repository. Apply the immutable tags ruleset
+   unchanged. For the creation ruleset, write a copy with the test App's own
+   numeric App ID, apply that copy, and verify both active tag rules.
+
+   ```sh
+   set -e
+   mkdir -p .cache
+   jq -e --arg id "${TEST_APP_ID:?Set the test App's numeric App ID}" \
+     '($id | select(test("^[1-9][0-9]*$")) | tonumber) as $app | .bypass_actors[0].actor_id = $app' \
+     .github/rulesets/create-release-tags.json > .cache/create-release-tags.json
+   ```
+
 3. Run the exercises below against the disposable remote. Retain the
    repository name, run IDs, candidate SHAs, ruleset IDs, actor identities
    and remote tag object IDs with the outcomes.
