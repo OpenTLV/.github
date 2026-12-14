@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Replace the release tag creation ruleset template with a ruleset that names the organization release App, so both tag rulesets can be imported without editing. (#96)
 - Clarify commit signing, how to describe and validate repository changes, and how to write changelog entries with or without an associated issue. (#94)
 - Remove the completed first-release steps from the release policy and condense the community checker guidance. (#86)
 - Lint Markdown with PyMarkdown from the locked Python development tools, so pre-commit no longer downloads Node.js or npm packages. (#85)
