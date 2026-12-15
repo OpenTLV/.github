@@ -57,6 +57,10 @@ settings for each repository and obtain maintainer approval for changes.
 4. Verify the private fallback and conduct-reporting routes described below.
    Document release support locally when releases exist.
 5. Review issue and pull request creation screens and links as described below.
+6. Once `quality` and `workflow-analyzers` pass on a pull request and on
+   `main`, import the
+   [main protection ruleset](governance.md#import-the-main-protection-ruleset)
+   and verify the saved configuration.
 
 ## Private reporting routes and verification
 

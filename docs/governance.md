@@ -51,7 +51,10 @@ protection if required. Avoid overlapping configurations with conflicting rules.
 | Allowed PR merge method | Regular merge commit; preserve all branch commits and their parent relationships |
 
 For OpenTLV/.github require `quality` and `workflow-analyzers`, both produced
-by GitHub Actions, app ID `15368`. Another repository must select its own checks.
+by GitHub Actions, app ID `15368`. The
+[shared main protection ruleset](#import-the-main-protection-ruleset) requires
+the same checks. A repository that reports other checks needs its own reviewed
+ruleset.
 
 On 2026-11-18, the GitHub API showed that the effective
 [OpenTLV/.github ruleset](https://github.com/OpenTLV/.github/rules/27459354)
@@ -71,6 +74,69 @@ author name, a `Signed-off-by` line, or a local signature whose key is untrusted
 GitHub rebase-and-merge creates modified commits without preserving their
 signature verification; regular merges retain the original commits.
 [Signature verification reference](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).
+
+## Import the main protection ruleset
+
+The [main protection ruleset](../.github/rulesets/main-protection.json)
+applies the main branch controls above. It targets only `refs/heads/main`, is
+**Active**, has no bypass actors, and requires strict status checks `quality`
+and `workflow-analyzers` from GitHub Actions, app ID `15368`. It does not
+require CodeQL. The file contains no repository-specific identifiers, so it can
+be imported unchanged. It matches the saved rulesets of OpenTLV/.github and
+OpenTLV/opentlv-probe, verified in
+[opentlv-probe#9](https://github.com/OpenTLV/opentlv-probe/issues/9).
+
+An imported ruleset enforces its rules as soon as it is created. Import it
+only when all of these hold:
+
+1. The repository's workflows report `quality` and `workflow-analyzers` from
+   GitHub Actions, and both have passed on a pull request and on `main`. A
+   required check that never reports blocks every merge.
+2. Every commit that reaches `main`, including bot commits, has a verified
+   signature.
+3. No other ruleset or classic protection on `main` conflicts with it.
+4. A maintainer has approved the settings change.
+
+Work from the root of an OpenTLV/.github checkout at a reviewed commit. Set
+`REPO` to the destination `OWNER/REPOSITORY` and `SHA` to the latest commit on
+`main`, then to the head commit of a pull request. Both checks must show
+`success` for both commits. List existing rulesets, including inherited ones,
+to rule out conflicts.
+
+```sh
+set -e
+endpoint="repos/${REPO:?Set OWNER/REPOSITORY}/rulesets"
+gh api --paginate "repos/$REPO/commits/${SHA:?Set a commit SHA}/check-runs?per_page=100" \
+  --jq '.check_runs[] | select(.app.id == 15368) | [.name, .conclusion] | @tsv'
+gh api --paginate "$endpoint?includes_parents=true&per_page=100" --jq '.[] | [.id,.source,.target,.name] | @tsv'
+```
+
+In the browser, open **Settings → Rules → Rulesets**, choose
+**New ruleset → Import a ruleset** and select the file. Before selecting
+**Create**, check that the bypass list is empty, that the target is only `main`,
+and that both required checks come from GitHub Actions.
+[Importing a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository#importing-a-ruleset).
+Alternatively, create it with the API and record the returned ID:
+
+```sh
+gh api --method POST "$endpoint" --input .github/rulesets/main-protection.json --jq .id
+```
+
+Compare the saved ruleset with the file, using an account that can inspect
+bypass actors. GitHub may return rules in another order, so the filter sorts
+them. No output means the saved configuration matches. A difference in
+`bypass_actors` that shows `null` means the field was omitted, so that part
+remains unverified.
+
+```sh
+filter='{name, target, enforcement, bypass_actors, conditions, rules: (.rules | sort_by(.type))}'
+diff <(jq -S "$filter" .github/rulesets/main-protection.json) \
+  <(gh api "$endpoint/${RULESET_ID:?Set the main-protection ruleset ID}" | jq -S "$filter")
+```
+
+Then confirm that the rules apply to `main` with
+`gh api "repos/$REPO/rules/branches/main"` and complete the
+[enforcement verification](#application-and-safe-enforcement-verification).
 
 ## Actions and security controls
 
@@ -158,9 +224,10 @@ permissions separate from repository and organization defaults.
    bypass actors, Actions policies, and security settings. Exclude legacy repos.
 2. Prepare a settings diff against this baseline, list unavailable evidence and
    exceptions, and obtain separate approval before any settings mutation.
-3. If using ruleset export/import, review a repository-specific exported JSON
-   file, target refs, check-source IDs, and bypass entries before creation.
-   Importing or committing a JSON file is not proof of active enforcement.
+3. Import the [shared main protection ruleset](#import-the-main-protection-ruleset),
+   or review the target refs, check-source IDs, and bypass entries of a
+   repository-specific ruleset before creation. Importing or committing a JSON
+   file is not proof of active enforcement.
 4. Validate the approved configuration in an authorized disposable repository
    or sandbox branch with equivalent rules. Confirm unsigned updates and direct
    pushes are rejected, missing checks block merge, and a signed PR with passing
