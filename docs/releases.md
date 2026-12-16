@@ -149,8 +149,19 @@ steps:
 A consuming repository's publication job runs the publisher from the same
 pinned checkout of OpenTLV/.github, using Python 3.11 or later for `-P`. Prepare the
 job as the [release workflow](../.github/workflows/release.yml) does. Check
-out the candidate at the dispatch SHA in the workspace root. Import the signing
-key into a temporary `GNUPGHOME`. Set the release App's Git identity. Run
+out the candidate at the dispatch SHA in the workspace root and check out
+the same reviewed tools SHA used by the read-only job into `release-tools/`.
+Regenerate the notes in this job before loading the signing credentials:
+
+```sh
+set -e
+test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+python3 release-tools/scripts/release_notes.py \
+  --changelog CHANGELOG.md --version "$VERSION" --output "$RUNNER_TEMP/release-notes.md"
+```
+
+Import the signing key into a temporary `GNUPGHOME`. Set the release App's
+Git identity. Run
 `gh auth setup-git` with the App token in `GH_TOKEN`. Then run:
 
 ```sh
@@ -166,15 +177,9 @@ These options and environment variables are the supported interface.
 
 ## Publish a version
 
-1. **Pin the candidate.** Dispatch the repository's release workflow from
-   `refs/heads/main` with a full [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html)
-   version, such as `0.1.0-rc.1` or `0.1.0`. Reject other refs. Capture the
-   dispatch commit SHA once and use it for checkout, validation, Full CI, and
-   tagging, even if `main` advances during the run.
-2. **Prepare the release notes.** Invoke the shared CLI directly with Python.
-   Pass `--changelog` pointing to the candidate's root `CHANGELOG.md`,
-   `--version` with the full input (without a leading `v`), and
-   `--output release-notes.md`. Keep `## [Unreleased]` first. Move all
+1. **Prepare the changelog in a pull request.** Choose the full
+   [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) version, such as
+   `0.1.0-rc.1` or `0.1.0`. Keep `## [Unreleased]` first. Move all
    pending entries, including their category headings, into the next section,
    `## [<version>] - YYYY-MM-DD`. Leave only whitespace between those two
    headings. Use a valid release date and match the proposed tag exactly,
@@ -193,7 +198,15 @@ These options and environment variables are the supported interface.
    Unreleased compares that tag to `HEAD`. Each version compares its
    predecessor to its own tag. The oldest version links to its release page.
    See the [complete changelog example](../CONTRIBUTING.md#changelogs).
-   Validation works before tag creation and in a shallow checkout.
+   Review and merge the changelog PR into `main`.
+
+2. **Dispatch and validate the candidate.** Dispatch the release workflow
+   from `refs/heads/main` with the merged version (without a leading `v`).
+   The workflow rejects other refs and checks out the dispatch SHA. Its
+   read-only preparation job verifies the checkout and runs the shared CLI
+   with `--changelog CHANGELOG.md`, `--version "$VERSION"`, and an output
+   path for the notes. Validation works before tag creation and in a shallow
+   checkout. All later jobs use this SHA even if `main` advances.
 
    The Release body contains only the matching section. The CLI preserves
    Markdown and code blocks, expands reference links and images inline, and
@@ -213,7 +226,9 @@ These options and environment variables are the supported interface.
    workflow identity, `head_sha`, and job conclusions for the candidate run.
    A skipped job, a passing PR check on a different SHA, or missing evidence
    blocks publication.
-4. **Sign, verify, and push.** Serialize publication using a single
+4. **Regenerate the notes, sign, verify, and push.** The publication job
+   checks out the tested SHA and extracts the notes again from its changelog
+   with the same tools revision. Serialize publication using a single
    repository-wide concurrency group across versions, with in-progress
    publication allowed to finish. Inside that group, check the remote tag
    first and apply the retry rules below if it exists. Otherwise create a
@@ -225,7 +240,7 @@ These options and environment variables are the supported interface.
    on the remote, create the Release against it. Set the title to
    `<display name> <version>` and use the prepared Markdown file as its body.
    With GitHub CLI, use `gh release create` with `--verify-tag`, `--title`,
-   and `--notes-file release-notes.md`. Add `--prerelease` exactly when the
+   and `--notes-file "$RUNNER_TEMP/release-notes.md"`. Add `--prerelease` exactly when the
    version has a SemVer prerelease component. [GitHub CLI release reference](https://cli.github.com/manual/gh_release_create).
 
 ## Retry an interrupted publication
@@ -367,7 +382,8 @@ an authorized disposable remote.
    git push "https://github.com/$TEST_REPO.git" HEAD:refs/heads/main
    ```
 
-2. Repeat [publisher setup](#set-up-the-opentlvgithub-publisher) there with
+2. Set `REPO="$TEST_REPO"` for the [publisher setup](#set-up-the-opentlvgithub-publisher)
+   and ruleset commands above. Configure the disposable repository with
    a separate test App, signing key and `release` environment. Install this App
    only on the disposable repository. Apply the immutable tags ruleset
    unchanged. For the creation ruleset, write a copy with the test App's own
@@ -381,7 +397,11 @@ an authorized disposable remote.
      .github/rulesets/create-release-tags.json > .cache/create-release-tags.json
    ```
 
-3. Run the exercises below against the disposable remote. Retain the
+3. Use `gh workflow run release.yml --repo "$TEST_REPO" --ref main -f version="$VERSION"`
+   for each dispatch from `main`. Set `VERSION` to the prepared version and
+   change `--ref` for the branch rejection exercise. Target the same repository
+   with `gh run view "$RUN_ID" --repo "$TEST_REPO"` to inspect the result.
+   Run the exercises below against the disposable remote. Retain the
    repository name, run IDs, candidate SHAs, ruleset IDs, actor identities
    and remote tag object IDs with the outcomes.
 
@@ -396,12 +416,24 @@ an authorized disposable remote.
 | As an ordinary writer, try creating an unused `v*` tag and a nonrelease tag such as `qa/nested`. | Only the nonrelease tag can be created. The successful release run establishes that the App can create `v*` tags. |
 | As the ordinary writer and the test release App, attempt a forced update to a different object and a deletion of both a release tag and `qa/nested`. | Rule insights show server-side rejections for all eight operations. The original remote object IDs still match. |
 
-For the Release checks, inspect the published fields with
-`gh release view TAG --repo OWNER/REPO --json tagName,name,body,isDraft,isPrerelease`.
-Fetch and verify each tag with the independently retained test public key.
-`git cat-file -p refs/tags/TAG` shows the signed name, the direct target type,
-and its SHA. Capture remote object IDs with `git ls-remote --refs origin
-refs/tags/TAG` and record them alongside the rehearsal results.
+For each published version, inspect the Release in the disposable repository.
+Use a fresh verification checkout and a keyring containing the independently
+retained test public key. Compare the signer fingerprint, embedded tag name,
+direct target type (`commit`), and target SHA with the expected values. Record
+the remote tag object ID alongside the rehearsal results.
+
+```sh
+set -e
+tag="v${VERSION:?Set the tested version}"
+test_url="https://github.com/${TEST_REPO:?Set the disposable OWNER/NAME}.git"
+gh release view "$tag" --repo "$TEST_REPO" --json tagName,name,body,isDraft,isPrerelease
+checkout=$(mktemp -d)
+git clone --no-tags "$test_url" "$checkout"
+git -C "$checkout" fetch "$test_url" "refs/tags/$tag:refs/tags/$tag"
+git -C "$checkout" verify-tag --raw "$tag"
+git -C "$checkout" cat-file -p "refs/tags/$tag"
+git ls-remote --refs "$test_url" "refs/tags/$tag"
+```
 
 ## Example promotion from prerelease to stable
 
