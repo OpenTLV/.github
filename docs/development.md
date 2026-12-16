@@ -24,11 +24,21 @@ Activate the environment and install the locked development dependencies:
 . .venv/bin/activate
 python -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
 python -m pip install --require-hashes --no-build-isolation --only-binary=:all: --no-binary=reuse -r requirements-dev.txt
+python -m pip check
+gpg --version
+gpgconf --version
 pre-commit install
 pre-commit run --all-files
 ```
 
-Pre-commit runs Markdown lint, the community checker, its regression tests, and
+`pip check` reports incompatible or missing installed dependencies. If either
+GnuPG command is missing from `PATH`, unittest skips the signing tests in
+`PublishTests` and the hook can pass with skips. To identify them, run
+`python -m unittest discover -s tests -p test_publish_release.py -v` and
+look for `skipped 'requires GnuPG'`. Install GnuPG and rerun the checks for
+full publisher coverage. CI requires both commands before it runs pre-commit.
+
+Pre-commit runs Markdown lint, the community checker, regression tests, and
 REUSE licensing checks. Separate REUSE and unittest runs are not required for
 normal validation. To isolate a failure, run `pre-commit run reuse --all-files`
 or `pre-commit run community-check-tests --all-files`.

@@ -162,7 +162,7 @@ leave this to maintainers.
 - Track prerelease work, such as `0.2.0-rc.1`, in the final version's
   milestone. Do not create separate milestones for release candidates.
 
-The [release policy](docs/releases.md#complete-the-release-milestone) covers
+The [release policy](https://github.com/OpenTLV/.github/blob/main/docs/releases.md#complete-the-release-milestone) covers
 closing issues, deferring work, and closing a milestone.
 
 ## Changelogs

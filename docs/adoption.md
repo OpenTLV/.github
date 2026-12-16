@@ -41,9 +41,12 @@ and [issue template guidance](https://docs.github.com/en/communities/using-templ
 
 ## Maintainer onboarding
 
-Branch protections, merge policy, Actions governance, and their inspection limits
-are documented in the [governance baseline](governance.md). Verify the effective
-settings for each repository and obtain maintainer approval for changes.
+Audit every active (non-archived) OpenTLV repository for the controls its
+plan and visibility support. Include the community repository. For each,
+record the date, visibility, default branch and commit, applicable controls,
+observed settings, evidence links, and any eligibility or inspection limits.
+Follow the [governance audit procedure](governance.md#reproduce-an-audit)
+for branch, merge and Actions settings. Obtain maintainer approval for changes.
 
 1. Review the defaults against the destination project's requirements. Add local
    policies when ownership, support windows, contacts, or contribution steps differ.
@@ -57,10 +60,11 @@ settings for each repository and obtain maintainer approval for changes.
 4. Verify the private fallback and conduct-reporting routes described below.
    Document release support locally when releases exist.
 5. Review issue and pull request creation screens and links as described below.
-6. Once `quality` and `workflow-analyzers` pass on a pull request and on
-   `main`, import the
-   [main protection ruleset](governance.md#import-the-main-protection-ruleset)
-   and verify the saved configuration.
+6. Review existing protections and the full set of required checks, sources,
+   and results on a PR head and on `main`. Follow the
+   [ruleset decision and verification procedure](governance.md#import-the-main-protection-ruleset)
+   to retain equivalent protection, import the shared ruleset, or configure
+   project-specific checks.
 
 ## Private reporting routes and verification
 
@@ -156,9 +160,9 @@ and [push protection behavior](https://docs.github.com/en/code-security/concepts
 
 Organization owners can use security configurations for eligible repositories
 and defaults for new repositories. Inspect individual feature values and target
-repositories; assignment alone does not prove enablement. Preserve the agreed
-scope of new public repositories and verify existing repositories separately
-from future defaults. See [security configurations](https://docs.github.com/en/code-security/how-tos/secure-at-scale/configure-organization-security/establish-complete-coverage/create-custom-configuration).
+repositories. Verify effective coverage in each active, eligible repository
+and inspect defaults for future repositories separately. See
+[security configurations](https://docs.github.com/en/code-security/how-tos/secure-at-scale/configure-organization-security/establish-complete-coverage/create-custom-configuration).
 
 ### Safe verification and evidence
 

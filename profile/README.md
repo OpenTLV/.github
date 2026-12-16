@@ -1,18 +1,15 @@
 # OpenTLV
 
 OpenTLV is an open-source initiative for processing TLV (type-length-value) data.
-Our goal is to build a maintainable ecosystem with clear documentation,
-reproducible checks, and welcoming collaboration.
 
-## Current status
+## Projects
 
-The public repositories are being bootstrapped. Features, supported formats,
-language integrations, and release guarantees will be documented in the relevant
-project as they become available.
-
-- [OpenTLV project](https://github.com/OpenTLV/opentlv)
-- [Community policies and organization configuration](https://github.com/OpenTLV/.github)
-- [Public repositories](https://github.com/orgs/OpenTLV/repositories?type=public)
+- [Library](https://github.com/OpenTLV/opentlv) reads and writes fixed TLV elements in C99 and provides C++17 headers.
+- [Corpus](https://github.com/OpenTLV/opentlv-corpus) defines the Fixed TLV format and supplies reviewed conformance cases and their JSON Schemas.
+- [Probe](https://github.com/OpenTLV/opentlv-probe) runs Corpus cases through an adapter, compares observations with expected results, and writes a JSON report.
+- [TestLab](https://github.com/OpenTLV/opentlv-testlab) supplies the native Library adapter and pinned dependencies for running the Fixed TLV cases with Probe.
+- [Workspace](https://github.com/OpenTLV/opentlv-workspace) sets up the project checkouts and verifies their integration at reviewed revisions.
+- [Community defaults](https://github.com/OpenTLV/.github) provides the contribution and reporting policies, issue forms, and repository adoption guides.
 
 ## Get involved
 

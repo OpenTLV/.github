@@ -4,11 +4,10 @@ The repository-local `Community quality` workflow runs two independent jobs
 in parallel on Ubuntu 24.04 x86-64 with the
 [configured Python version](../.python-version).
 
-- `quality` checks
-  [lockfile reproducibility](dependencies.md#reproducing-and-updating-the-lock)
-  and runs `pip check` and pre-commit (community validation, regression tests,
-  Markdown lint, and REUSE). It fails before pre-commit if GnuPG is missing,
-  because the release publisher tests would otherwise be skipped.
+- `quality` installs the hash-locked development environment, runs
+  `python -m pip check`, requires both `gpg --version` and `gpgconf --version`
+  to succeed, then runs pre-commit (community validation, regression tests,
+  Markdown lint, and REUSE).
 - `workflow-analyzers` runs actionlint 1.7.12 and zizmor 1.32.0.
 
 The workflow runs on pull requests, pushes to `main`, manual dispatch, and every
@@ -20,6 +19,15 @@ the called workflow.
 The [governance baseline](governance.md#main-branch-controls) lists
 the required-check policy and the last verified ruleset state.
 The job split is recorded in [issue #46](https://github.com/OpenTLV/.github/issues/46).
+
+| Trigger | How `quality` uses the development lock |
+| --- | --- |
+| Pull request changing a root `requirements-*` file, `.python-version`, or `.github/workflows/quality.yml` | Regenerates the lock and fails if it differs from the committed file. |
+| Weekly schedule | Regenerates the lock. A difference produces a drift warning, then CI restores the committed lock for installation. Generation errors fail the job. |
+| Other pull requests, pushes to `main`, manual dispatches, and release workflow calls | Installs the committed lock without regenerating it. |
+
+For the generator command and how to review a difference, see the
+[lockfile policy](dependencies.md#reproducing-and-updating-the-lock).
 
 ## Weekly run and notifications
 
