@@ -53,8 +53,91 @@ For cross-repository findings, coordinate privately with the relevant component
 maintainers and share only the information they need. Agree on remediation,
 release coordination, and disclosure timing with the reporter where possible.
 Publish an advisory describing affected versions, available fixes or mitigations,
-and agreed credit when disclosure is appropriate. Never copy a private report
-into a public tracker as part of routine triage.
+and agreed credit when disclosure is appropriate, following the
+[disclosure approval rules](#disclosure-review-and-approval). Never copy a
+private report into a public tracker as part of routine triage.
+
+## Private security evidence
+
+Maintainers handle three separate documents for each finding:
+
+- **Internal record:** the private report, advisory draft, or mailbox thread
+  where OpenTLV maintainers investigate the finding. It holds the full evidence,
+  such as reproduction steps, proofs of concept, logs, crash inputs,
+  correspondence, approvals, and key dates.
+- **Upstream report:** what OpenTLV sends to the maintainers of an affected
+  project it does not maintain. It contains only what they need to reproduce
+  and fix the issue.
+- **Public advisory:** the sanitized text published when disclosure is approved.
+
+Do not reuse one of these as another without a separate review.
+
+Keep evidence confidential. Store it only in the internal record, a private
+advisory's temporary private fork, or the contact mailbox. Never place it in
+public issues, pull requests, discussions, commits, branches, CI logs or
+artifacts, release assets, or links that anyone with the URL can open. A fix or
+regression test merged publicly must not reveal more than the planned advisory.
+Use synthetic or minimized inputs, and coordinate its timing with disclosure.
+
+Limit access to the maintainers handling the finding and, where needed, the
+reporter and affected upstream maintainers. Review collaborators on private
+advisories and their forks when maintainers change and when the finding is
+closed. Remove access that is no longer needed.
+
+Treat attachments as untrusted. Open proofs of concept, binaries, and crash
+inputs only in an isolated environment, and never against systems you are not
+authorized to test. Before sharing evidence, remove credentials, personal data,
+and unrelated host details. Do not upload evidence to third-party services, such
+as public sandboxes, scanners, or paste sites, without maintainer approval.
+
+Retain the internal record while the finding is open and for as long as needed
+to verify the fix and answer follow-up questions. After disclosure or closure,
+delete working copies outside the internal record, such as local reproductions
+and downloaded attachments, unless the record states why a copy is still needed.
+Each repository may define stricter local rules.
+
+## Findings in external dependencies
+
+When a finding affects a dependency or other project that OpenTLV does not
+maintain, that project's maintainers own the fix. Before anyone contacts them,
+a maintainer of the affected OpenTLV repository must explicitly approve the
+contact and the upstream report. For central or cross-repository findings, the
+designated maintainer approves. Agree with the reporter on what to share and on
+credit where possible.
+
+Use the upstream project's published security policy or private reporting
+route. If it has none, ask its maintainers privately for a security contact
+instead of opening a public issue with details. Send a self-contained report
+with the affected component and versions, impact, and a minimal reproduction.
+Leave out unrelated findings, internal discussion, and the reporter's identity
+unless the reporter consents. Record the route and the date of upstream
+notification in the internal record.
+
+An OpenTLV mitigation, such as pinning a version or adding a workaround, can
+reveal an upstream issue. Coordinate its public timing with upstream disclosure.
+
+## Disclosure review and approval
+
+For a finding reported upstream, maintainers review disclosure 90 days after
+upstream notification by default. For example, a finding reported to a
+hypothetical `example-parser` project on 2026-03-02 is reviewed on or after
+2026-05-31. At the review, maintainers decide whether to publish, extend the
+window, or keep waiting. The window is not a response deadline for upstream or
+for OpenTLV, and nothing is published automatically when it ends.
+
+Maintainers may extend the window, for example when upstream is actively fixing
+the issue or release coordination needs more time. They may disclose earlier in
+coordination with upstream, for example when a fix is released, or when the
+issue is already public or exploited and users need mitigation guidance. Record
+the reason for each exception in the internal record.
+
+Any public disclosure requires explicit approval from a maintainer of the
+affected OpenTLV repository, or from the designated maintainer for central or
+cross-repository findings. This covers advisories, public issues, release notes,
+and other announcements. Draft the public advisory separately from the internal
+record. Before publishing, review it for affected versions, fixes, mitigations,
+and credit with consent. Remove exploit details beyond what users need,
+credentials, personal data, private correspondence, and unrelated findings.
 
 ## Leaked credentials and secret-scanning alerts
 
@@ -91,7 +174,8 @@ in the shared [adoption guide](https://github.com/OpenTLV/.github/blob/main/docs
 
 Each repository defines supported releases and security updates locally.
 Without a published support table, no release support or response deadline is
-promised. Maintainers assess reports, agree on remediation and disclosure where
+promised. The disclosure review window above does not change this.
+Maintainers assess reports, agree on remediation and disclosure where
 possible, and credit reporters with their consent.
 
 Maintainer setup and verification:
