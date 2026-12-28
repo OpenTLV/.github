@@ -100,6 +100,9 @@ class PublishTests(unittest.TestCase):
             "body": Path(args[args.index("--notes-file") + 1]).read_bytes().decode(),
             "prerelease": "--prerelease" in args, "draft": False,
         })
+        if "--draft" in args:
+            self.releases[-1].update(id=self.creates, draft=True)
+            self.assertEqual(args[args.index("--target") + 1], command("git", "rev-parse", "HEAD"))
         return subprocess.CompletedProcess(args, int("after create" in self.interrupted))
 
     def publish(self, version="1.0.0", fingerprint=None):
@@ -126,6 +129,21 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.creates, 1)
         self.assertEqual(self.sleep.call_count, 2)
         self.assertEqual(self.releases[0]["tag_name"], "v1.0.0")
+
+    def test_stage_result_identifies_draft_and_published_retry(self):
+        result = Path("stage.json")
+        for version in ("1.0.0-rc.1", "1.0.0"):
+            args = ("example/repo", version, self.sha, "Example", self.fingerprint, self.notes)
+            oid = publisher.publish(*args, stage_result=result)
+            release = self.releases[-1]
+            self.assertIs(release["draft"], True)
+            for draft in (True, False):
+                release["draft"] = draft
+                publisher.publish(*args, stage_result=result)
+                self.assertEqual(json.loads(result.read_text()), {**release, "tag_oid": oid})
+            with patch.dict(release, id=None), self.assertRaisesRegex(ValueError, "release ID"):
+                publisher.publish(*args, stage_result=result)
+        self.assertEqual(self.creates, 2)
 
     def test_unconfirmed_successful_create_fails_without_creating_again(self):
         self.hidden_release_reads = 100
