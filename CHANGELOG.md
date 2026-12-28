@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Support staging a signed release as a draft and returning its verified release ID and tag object for asset checks.
 - Document how maintainers keep private security evidence confidential, report findings to external dependency maintainers, and review disclosure 90 days after upstream notification with documented exceptions and explicit approval. (#102)
 - Provide an importable `main-protection` ruleset that applies the main branch governance baseline, and document when to import it and how to verify the saved configuration. (#98)
 - Document how other OpenTLV repositories run the release publisher from a pinned checkout of this repository. (#84)

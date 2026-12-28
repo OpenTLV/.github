@@ -170,6 +170,13 @@ PYTHONPATH="$GITHUB_WORKSPACE/release-tools" python3 -B -P -m scripts.publish_re
   --fingerprint "$RELEASE_SIGNING_FINGERPRINT" --notes "$RUNNER_TEMP/release-notes.md"
 ```
 
+For releases that require asset verification, add `--stage-result FILE`.
+The publisher creates a draft or verifies a matching existing release. On
+success it writes a JSON object with the numeric release `id`, verified
+`tag_oid`, `tag_name`, `name`, `body`, `prerelease` and `draft`.
+Stage and verify assets against that ID before publishing. When `draft`
+is false, verify the existing assets and leave the published release intact.
+
 `-P` keeps the consuming repository's own `scripts` directory from shadowing
 the tools. The publisher reads `GITHUB_REPOSITORY` and publishes through the
 `origin` remote. When it stops, it exits with a non-zero status and a message.

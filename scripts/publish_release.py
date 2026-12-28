@@ -60,7 +60,7 @@ def remote_release(repo, tag):
     return matches[0] if matches else None
 
 
-def publish(repo, version, sha, display_name, fingerprint, notes):
+def publish(repo, version, sha, display_name, fingerprint, notes, *, stage_result=None):
     if not SEMVER.fullmatch(version):
         raise ValueError("Expected a full SemVer version without a leading v")
     if (not re.fullmatch(r"[0-9a-f]{40}", sha) or
@@ -77,7 +77,7 @@ def publish(repo, version, sha, display_name, fingerprint, notes):
     title = f"{display_name} {version}"
     prerelease = "-" in version.partition("+")[0]
     expected = {"tag_name": tag, "name": title, "body": notes.read_bytes().decode("utf-8"),
-                "prerelease": prerelease, "draft": False}
+                "prerelease": prerelease}
     oid = remote_tag(tag)
     release = remote_release(repo, tag)
     if oid is None:
@@ -98,11 +98,17 @@ def publish(repo, version, sha, display_name, fingerprint, notes):
             raise ValueError(f"Remote tag {tag} changed during verification")
         verify_tag(oid, tag, sha, fingerprint)
 
+    if stage_result is None:
+        expected["draft"] = False
+    elif release is None:
+        expected["draft"] = True
     if release is None:
         args = ["gh", "release", "create", tag, "--repo", repo, "--verify-tag",
                 "--title", title, "--notes-file", str(notes)]
         if prerelease:
             args.append("--prerelease")
+        if stage_result is not None:
+            args.extend(["--draft", "--target", sha])
         create = run(*args, check=False)
         # The releases list can lag behind a successful create, even if the
         # create response was lost. Repeat only the lookup.
@@ -120,6 +126,11 @@ def publish(repo, version, sha, display_name, fingerprint, notes):
         raise ValueError(f"Existing Release for {tag} differs in {', '.join(differences)}")
     if remote_tag(tag) != oid:
         raise ValueError(f"Remote tag {tag} changed during publication")
+    if stage_result is not None:
+        if type(release["id"]) is not int or release["id"] <= 0 or type(release["draft"]) is not bool:
+            raise ValueError("Expected a numeric release ID and a boolean draft flag")
+        receipt = {**expected, "id": release["id"], "draft": release["draft"], "tag_oid": oid}
+        stage_result.write_text(json.dumps(receipt) + "\n", encoding="utf-8")
     return oid
 
 
@@ -130,10 +141,12 @@ def main():
     parser.add_argument("--display-name", required=True)
     parser.add_argument("--fingerprint", required=True)
     parser.add_argument("--notes", type=Path, required=True)
+    parser.add_argument("--stage-result", type=Path,
+                        help="create a draft or recognize a matching release and write its verified identity as JSON")
     args = parser.parse_args()
     try:
         oid = publish(os.environ["GITHUB_REPOSITORY"], args.version, args.sha, args.display_name,
-                      args.fingerprint, args.notes)
+                      args.fingerprint, args.notes, stage_result=args.stage_result)
     except subprocess.CalledProcessError as error:
         sys.exit(f"{error}\n{(error.stderr or '').strip()}")
     except (KeyError, ValueError, OSError) as error:
