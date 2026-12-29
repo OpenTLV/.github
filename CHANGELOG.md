@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Organize the organization profile around what visitors want to do, with direct links to a runnable example and a reproducible conformance run, and focus the community README on support, contribution and maintainer routes. (#108)
 - Describe the Library’s Fixed TLV, BER-TLV and custom format support on the organization profile, separately from the conformance coverage published by Corpus and TestLab. (#106)
 - Document the roles of the OpenTLV projects, how to preserve each repository’s required checks during adoption, and how to verify contributor checks and rehearse a release. (#100)
 - Replace the release tag creation ruleset template with a ruleset that names the organization release App, so both tag rulesets can be imported without editing. (#96)
