@@ -40,7 +40,7 @@ implementation and writes a JSON report. Connect it with an adapter that follows
 the [adapter protocol](https://github.com/OpenTLV/opentlv-probe/blob/main/docs/adapter-protocol.md),
 then see [how to run Probe](https://github.com/OpenTLV/opentlv-probe/blob/main/README.md#usage).
 
-### Reproduce a published run
+### Reproduce a pinned run
 
 [TestLab](https://github.com/OpenTLV/opentlv-testlab) holds the adapters for the
 Library and third-party implementations, and records the results of pinned runs.
@@ -54,6 +54,10 @@ then follow the
 Corpus defines the cases and expected results. Probe sends each input to an
 adapter and compares what it reports with the expected result. TestLab supplies
 the adapters and pins the exact versions, so that a run can be repeated.
+
+The aim is to find defects in TLV implementations, including our own, and
+[report confirmed ones to their maintainers](https://github.com/OpenTLV/opentlv-testlab/blob/main/docs/reporting.md)
+with a minimal reproduction.
 
 ### Work on OpenTLV itself
 
